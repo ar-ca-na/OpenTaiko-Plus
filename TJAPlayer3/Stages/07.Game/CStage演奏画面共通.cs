@@ -2757,7 +2757,7 @@ namespace TJAPlayer3
 
                     pChip.nバーからの距離dot.Taiko = (int)(3 * 0.8335 * ((pChip.fBMSCROLLTime * NOTE_GAP) - (play_bpm_time * NOTE_GAP)) * dbSCROLL * (db現在の譜面スクロール速度.Drums + 1) / 2 / 5.0);
                     if ( pChip.nノーツ終了時刻ms != 0 )
-                        pChip.nバーからのノーツ末端距離dot = (int)(3 * 0.8335 * ((pChip.fBMSCROLLTime_end * NOTE_GAP) - (play_bpm_time * NOTE_GAP)) * pChip.dbSCROLL * (db現在の譜面スクロール速度.Drums + 1.0) / 2 / 5.0);
+                        pChip.nバーからのノーツ末端距離dot = (int)(3 * 0.8335 * ((pChip.fBMSCROLLTime_end * NOTE_GAP) - (play_bpm_time * NOTE_GAP)) * dbSCROLL * (db現在の譜面スクロール速度.Drums + 1.0) / 2 / 5.0);   // 頭と同じ dbSCROLL（BMSCROLL では 1.0）
                 }
 
 				int instIndex = (int) pChip.e楽器パート;
@@ -3848,12 +3848,37 @@ namespace TJAPlayer3
             return n合計連打数[player];
         }
 
+        /// <summary>
+        /// 譜面の時刻 db時刻ms に、判定枠から音符（b末端 なら連打の終わり）までが横に何 dot 離れているか。
+        /// 進行描画の nバーからの距離dot.Taiko と同じ式。#SUDDEN で止めておく位置を、動き出しとぴったり合わせるのに使う。
+        /// </summary>
+        protected int nチップの距離( CDTX tja, CDTX.CChip pChip, double db時刻ms, bool b末端 )
+        {
+            double db速度 = this.act譜面スクロール速度.db現在の譜面スクロール速度.Drums + 1.0;
+            EScrollMode eMode = TJAPlayer3.ConfigIni.eScrollMode;
+
+            if( eMode == EScrollMode.BMSCROLL || eMode == EScrollMode.HBSCROLL )
+            {
+                double dbSCROLL = eMode == EScrollMode.BMSCROLL ? 1.0 : pChip.dbSCROLL;
+                double dbBMS = b末端 ? pChip.fBMSCROLLTime_end : pChip.fBMSCROLLTime;
+                return (int)( 3 * 0.8335 * ( ( dbBMS - this.GetPBMTime( tja, (float)db時刻ms ) ) * NOTE_GAP ) * dbSCROLL * db速度 / 2 / 5.0 );
+            }
+
+            return (int)( ( ( b末端 ? pChip.nノーツ終了時刻ms : pChip.n発声時刻ms ) - db時刻ms ) * pChip.dbBPM * pChip.dbSCROLL * db速度 / 502.8594 / 5.0 );
+        }
+
         protected float GetNowPBMTime( CDTX tja, float play_time )
+        {
+            return this.GetPBMTime( tja, CSound管理.rc演奏用タイマ.n現在時刻ms * (((float)TJAPlayer3.ConfigIni.n演奏速度) / 20.0f) );
+        }
+
+        /// <summary>譜面の時刻（n発声時刻ms と同じ数え方）を BMSCROLL の時間に直す。</summary>
+        protected float GetPBMTime( CDTX tja, float play_time )
         {
             float bpm_time = 0;
             int last_input = 0;
             float last_bpm_change_time;
-            play_time = CSound管理.rc演奏用タイマ.n現在時刻ms * (((float)TJAPlayer3.ConfigIni.n演奏速度) / 20.0f) - tja.nOFFSET;
+            play_time -= tja.nOFFSET;
 
             for (int i = 1; ; i++)
             {

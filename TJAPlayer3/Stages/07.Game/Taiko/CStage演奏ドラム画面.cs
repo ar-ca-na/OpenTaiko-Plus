@@ -1486,7 +1486,7 @@ namespace TJAPlayer3
                     bool b移動待機中 = pChip.nノーツ移動開始時刻ms != 0 && (nPlayTime < pChip.n発声時刻ms - pChip.nノーツ移動開始時刻ms);
                     if (b移動待機中)
                     {
-                        x = (int)(pChip.nノーツ移動開始時刻ms * pChip.dbBPM * pChip.dbSCROLL * (this.act譜面スクロール速度.db現在の譜面スクロール速度.Drums + 1.0) / 502.8594 / 5.0);
+                        x = this.nチップの距離(dTX, pChip, pChip.n発声時刻ms - pChip.nノーツ移動開始時刻ms, false);
                     }
                     else
                     {
@@ -1563,7 +1563,7 @@ namespace TJAPlayer3
                             float? play_bpm_time = null;
                             if (!play_bpm_time.HasValue)
                             {
-                                play_bpm_time = this.GetNowPBMTime(dTX, 0);
+                                play_bpm_time = b移動待機中 ? this.GetPBMTime(dTX, pChip.n発声時刻ms - pChip.nノーツ移動開始時刻ms) : this.GetNowPBMTime(dTX, 0);
                             }
                             var dbSCROLL_Y = configIni.eScrollMode == EScrollMode.BMSCROLL ? 1.0 : pChip.dbSCROLL_Y;
 
@@ -1788,8 +1788,8 @@ namespace TJAPlayer3
 
                     if (pChip.nノーツ移動開始時刻ms != 0 && ((long)(CSound管理.rc演奏用タイマ.n現在時刻ms * (((double)TJAPlayer3.ConfigIni.n演奏速度) / 20.0)) < pChip.n発声時刻ms - pChip.nノーツ移動開始時刻ms))
                     {
-                        nノート座標 = (int)((((pChip.n発声時刻ms) - (pChip.n発声時刻ms - pChip.nノーツ移動開始時刻ms)) * pChip.dbBPM * pChip.dbSCROLL * (this.act譜面スクロール速度.db現在の譜面スクロール速度.Drums + 1.0)) / 502.8594 / 5.0);
-                        nノート末端座標 = (int)(((pChip.nノーツ終了時刻ms - (pChip.n発声時刻ms - pChip.nノーツ移動開始時刻ms)) * pChip.dbBPM * pChip.dbSCROLL * (this.act譜面スクロール速度.db現在の譜面スクロール速度.Drums + 1.0)) / 502.8594 / 5.0);
+                        nノート座標 = this.nチップの距離(dTX, pChip, pChip.n発声時刻ms - pChip.nノーツ移動開始時刻ms, false);
+                        nノート末端座標 = this.nチップの距離(dTX, pChip, pChip.n発声時刻ms - pChip.nノーツ移動開始時刻ms, true);
                     }
                     else
                     {
@@ -1818,7 +1818,7 @@ namespace TJAPlayer3
                     //そうしなければ連打先頭と連打末端の移動開始時刻にズレが出てしまう。
                     if (pChip.nノーツ移動開始時刻ms != 0 && ((long)(CSound管理.rc演奏用タイマ.n現在時刻ms * (((double)TJAPlayer3.ConfigIni.n演奏速度) / 20.0)) < n先頭発声位置 - pChip.nノーツ移動開始時刻ms))
                     {
-                        nノート座標 = (int)(((pChip.n発声時刻ms - (n先頭発声位置 - pChip.nノーツ移動開始時刻ms)) * pChip.dbBPM * pChip.dbSCROLL * (this.act譜面スクロール速度.db現在の譜面スクロール速度.Drums + 1.0)) / 502.8594 / 5.0);
+                        nノート座標 = this.nチップの距離(dTX, pChip, n先頭発声位置 - pChip.nノーツ移動開始時刻ms, false);
                     }
                     else
                     {
@@ -1834,8 +1834,8 @@ namespace TJAPlayer3
                 {
                     if (pChip.nノーツ移動開始時刻ms != 0 && ((long)(CSound管理.rc演奏用タイマ.n現在時刻ms * (((double)TJAPlayer3.ConfigIni.n演奏速度) / 20.0)) < pChip.n発声時刻ms - pChip.nノーツ移動開始時刻ms))
                     {
-                        x = 349 + nノート座標;
-                        x末端 = 349 + nノート末端座標;
+                        x = 349 + nノート座標 + 10;   // 動き出した後と同じ +10（無いと動き出しで 10px 飛ぶ）
+                        x末端 = 349 + nノート末端座標 + 10;
                     }
                     else
                     {
@@ -1847,7 +1847,7 @@ namespace TJAPlayer3
                 {
                     if (pChip.nノーツ移動開始時刻ms != 0 && ((long)(CSound管理.rc演奏用タイマ.n現在時刻ms * (((double)TJAPlayer3.ConfigIni.n演奏速度) / 20.0)) < n先頭発声位置 - pChip.nノーツ移動開始時刻ms))
                     {
-                        x = 349 + nノート座標;
+                        x = 349 + nノート座標 + 10;   // 動き出した後と同じ +10（無いと動き出しで 10px 飛ぶ）
                     }
                     else
                     {

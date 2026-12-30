@@ -760,10 +760,39 @@ namespace FDK
 	            else if (this.bDirectSoundである)
 	            {
 	                var db音量 = (value.ToDouble() * 100.0).Clamp(-10000, 0);
-	                this.Buffer.Volume = (int) Math.Round(db音量);
+	                var n新しい音量 = (int) Math.Round(db音量);
+	                if (this.Buffer.Volume != n新しい音量)
+	                {
+	                    this.Buffer.Volume = n新しい音量;
+	                    this.t音量の切り替えを済ませる();
+	                }
 	            }
 	        }
 	    }
+
+		/// <summary>
+		/// DirectSound は、止まっている音の音量を変えても、次に鳴らした最初の約 0.2 秒を前の音量のまま混ぜる
+		/// （0 にしたのに 1 回だけ聞こえる）。変えた時点で終わりの 1 標本だけを鳴らし、切り替えを済ませておく。
+		/// 再生位置は動くが、再生も再開も必ず位置を決めてから鳴らすので影響しない。
+		/// </summary>
+		private void t音量の切り替えを済ませる()
+		{
+			if ( !this.bDirectSoundで鳴らしたことがある ) return;
+			try
+			{
+				if ( this.b再生中 ) return;
+				int n1標本 = this._Format.BlockAlign;
+				int n長さ = this.Buffer.Capabilities.BufferBytes;
+				if ( n長さ < n1標本 * 2 ) return;
+				this.Buffer.CurrentPosition = n長さ - n1標本;
+				this.Buffer.Play( 0, PlayFlags.None );
+			}
+			catch ( SharpDX.SharpDXException )
+			{
+				// バッファが失われているとき（デバイスの切り替え直後など）は何もしない。
+			}
+		}
+		private bool bDirectSoundで鳴らしたことがある;
 
 		/// <summary>
 		/// <para>左:-100～中央:0～100:右。set のみ。</para>
@@ -1174,6 +1203,7 @@ namespace FDK
 			// 作成完了。
 
 			this.eデバイス種別 = ESoundDeviceType.DirectSound;
+			this.bDirectSoundで鳴らしたことがある = false;
 			this.DirectSoundBufferFlags = flags;
 			this.byArrWAVファイルイメージ = byArrWAVファイルイメージ;
 			this.DirectSound = DirectSound;
@@ -1356,6 +1386,7 @@ Debug.WriteLine("更に再生に失敗: " + Path.GetFileName(this.strファイ�
 			{
 				PlayFlags pf = ( bループする ) ? PlayFlags.Looping : PlayFlags.None;
 				this.Buffer.Play( 0, pf );
+				this.bDirectSoundで鳴らしたことがある = true;
 			}
 		}
 		public void tサウンドを停止してMixerからも削除する()
