@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Runtime.InteropServices;
 using System.Drawing;
@@ -418,9 +419,8 @@ namespace TJAPlayer3
                         {
                             using (var ctStr = TJAPlayer3.tテクスチャの生成(bmpStr, false))
                             {
-                                // 項目名が長い（全体オフセット）ときは、名前に重ならないよう右へずらす。
-                                // 枠（右端 x≒818）からはみ出すときは枠の内側に右寄せする。
-                                int x値 = Math.Max(630, Math.Min(480 + lciMenuItems[i].rectName.Width + 12, 808 - ctStr.sz画像サイズ.Width));
+                                // 長い項目名（全体オフセットなど）があるメニューでは、値を枠の内側（右端 x≒760。文字の画像は右に約 17 の余白を持つ）に右寄せでそろえる。
+                                int x値 = lciMenuItems.Any(m => m.rectName.Width > 150) ? 765 - ctStr.sz画像サイズ.Width : 630;
                                 ctStr.t2D描画(TJAPlayer3.app.Device, x値, 77 + i * 32);
                             }
                         }

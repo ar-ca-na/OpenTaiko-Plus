@@ -981,9 +981,10 @@ namespace TJAPlayer3
                     e判定 = AlterJudgement(nUsePlayer, e判定, false);
 
                     // 連打・風船連打の間は、ふち（青）のキーも同じ側の面（赤）として扱う。音と太鼓の光り方も面になる。
-                    // b連打中 は 1 打目が入ってから立つので、1 打目は「流れている連打の上にいるか」で見る（割れた風船は bHit が立つ）。
+                    // b連打中 は 1 打目が入ってから立つので、1 打目は「流れている連打の上にいるか」で見る。
+                    // 割れた風船は b可視 が下りる。bHit は判定枠を少し過ぎただけでも立つので、使ってはいけない。
                     CDTX.CChip chip連打 = this.chip現在処理中の連打チップ[nUsePlayer];
-                    if (!this.b連打中[nUsePlayer] && chip連打 != null && !chip連打.bHit
+                    if (!this.b連打中[nUsePlayer] && chip連打 != null && chip連打.b可視
                         && nTime >= chip連打.n発声時刻ms && nTime <= chip連打.nノーツ終了時刻ms
                         && (chipNoHit == null || e判定 == E判定.Miss))
                     {
@@ -992,7 +993,7 @@ namespace TJAPlayer3
                         e判定 = E判定.Perfect;
                     }
                     if (this.b連打中[nUsePlayer]
-                        || (chip連打 != null && chipNoHit == chip連打 && !chip連打.bHit && nTime >= chip連打.n発声時刻ms))
+                        || (chip連打 != null && chipNoHit == chip連打 && chip連打.b可視 && nTime >= chip連打.n発声時刻ms))
                     {
                         switch ((Eパッド)nPad)
                         {

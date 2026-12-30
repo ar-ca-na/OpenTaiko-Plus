@@ -35,6 +35,7 @@ namespace TJAPlayer3
                         break;
                     case nameof(CConfigIni.SongPlaybackLevel):
                         soundGroupLevelController.SetLevel(ESoundGroup.SongPlayback, configIni.SongPlaybackLevel);
+                        soundGroupLevelController.SetLevel(ESoundGroup.SongPreview, configIni.SongPlaybackLevel);   // 選曲中の試聴も同じ設定
                         break;
                     case nameof(CConfigIni.KeyboardSoundLevelIncrement):
                         soundGroupLevelController.SetKeyboardSoundLevelIncrement(configIni.KeyboardSoundLevelIncrement);
