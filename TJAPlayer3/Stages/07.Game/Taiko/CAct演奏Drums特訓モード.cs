@@ -421,7 +421,7 @@ namespace TJAPlayer3
 			l.Add(new[] { "A", "いまの位置にジャンプポイントを付ける" });
 			if (b作譜) l.Add(new[] { "F5", "tja を読み直す（いまの小節のまま）" });
 			l.Add(new[] { b作譜 ? "F6 / F7" : "F6", b作譜 ? "1P / 2P のオートを切り替える" : "オートを切り替える" });
-			l.Add(new[] { "F1", "ポーズ（続ける(保存しない)・やり直し(保存する)・全体オフセット）" });
+			l.Add(new[] { "F1", "ポーズ（続ける(保存しない)・やり直し(保存する)・全体オフセット・音量）" });
 			l.Add(new[] { "H", "このヘルプを閉じる" });
 			return l;
 		}
@@ -448,26 +448,29 @@ namespace TJAPlayer3
 							bmp説明.Add(r[1] == "" ? null : font.DrawPrivateFont(r[1], Color.White, Color.Black));
 						}
 					}
+					const float K = SampleFramework.GameWindowSize.RenderScale;   // 文字の絵は画面の画素に合わせて K 倍の大きさで描かれている
 					int n行の高さ = 34, n余白 = 24, nキーの幅 = 170;
 					int w = 0;
 					for (int i = 0; i < 行.Count; i++)
-						w = Math.Max(w, bmp説明[i] == null ? bmpキー[i].Width : nキーの幅 + bmp説明[i].Width);
+						w = Math.Max(w, bmp説明[i] == null ? (int)Math.Ceiling(bmpキー[i].Width / K) : nキーの幅 + (int)Math.Ceiling(bmp説明[i].Width / K));
 					w += n余白 * 2;
 					int h = n行の高さ * 行.Count + n余白 * 2;
-					using (var bmp = new Bitmap(w, h))
+					using (var bmp = new Bitmap((int)Math.Ceiling(w * K), (int)Math.Ceiling(h * K)))
 					{
 						using (var g = Graphics.FromImage(bmp))
 						{
 							g.Clear(Color.FromArgb(215, 0, 0, 0));
+							g.ScaleTransform(K, K);
 							using (var pen = new Pen(Color.FromArgb(255, 255, 255, 255), 2))
 								g.DrawRectangle(pen, 1, 1, w - 3, h - 3);
 							for (int i = 0; i < 行.Count; i++)
 							{
 								int y = n余白 + i * n行の高さ;
-								if (bmpキー[i] != null) g.DrawImage(bmpキー[i], n余白, y);
-								if (bmp説明[i] != null) g.DrawImage(bmp説明[i], n余白 + nキーの幅, y);
+								if (bmpキー[i] != null) g.DrawImage(bmpキー[i], n余白, y, bmpキー[i].Width / K, bmpキー[i].Height / K);
+								if (bmp説明[i] != null) g.DrawImage(bmp説明[i], n余白 + nキーの幅, y, bmp説明[i].Width / K, bmp説明[i].Height / K);
 							}
 						}
+						CTexture.t高精細の印を付ける(bmp);
 						this.txヘルプ = TJAPlayer3.tテクスチャの生成(bmp, false);
 					}
 				}

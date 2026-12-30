@@ -45,8 +45,8 @@ namespace TJAPlayer3
         {
             this.ffmpeg = ffmpeg;
             this.path = path;
-            // 1280x720 に収まる大きさ（縦横比はそのまま、偶数）にしてから受け取る。
-            double s = Math.Min(1280.0 / srcW, 720.0 / srcH);
+            // 画面に収まる大きさ（縦横比はそのまま、偶数）にしてから受け取る。元より大きくはしない（引き伸ばすのは描くときでよい）。
+            double s = Math.Min(1.0, Math.Min((double)SampleFramework.GameWindowSize.RenderWidth / srcW, (double)SampleFramework.GameWindowSize.RenderHeight / srcH));
             W = Math.Max(2, (int)Math.Round(srcW * s / 2) * 2);
             H = Math.Max(2, (int)Math.Round(srcH * s / 2) * 2);
             Fps = Math.Max(1, Math.Min(60, fps));

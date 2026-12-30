@@ -286,6 +286,26 @@ namespace TJAPlayer3
 #endif
         #endregion
 
+        #region [ 画面の画素に合わせた高精細な描画 ]
+        // 大きさや位置はすべて論理の画素（1280x720 のときの値）で計算し、Graphics の変換で RenderScale 倍に描く。
+        // できた Bitmap には印を付けるので、テクスチャにすると論理の大きさのまま、くっきり表示される。
+        private static Bitmap t高精細なBitmapを作る(int n論理幅, int n論理高さ, out Graphics g)
+        {
+            const float K = SampleFramework.GameWindowSize.RenderScale;
+            var bmp = new Bitmap((int)Math.Ceiling(n論理幅 * K), (int)Math.Ceiling(n論理高さ * K));
+            bmp.MakeTransparent();
+            g = Graphics.FromImage(bmp);
+            g.ScaleTransform(K, K);
+            return bmp;
+        }
+        // TextRenderer は Graphics の変換を無視するので、大きいフォントで描く。
+        private void t縁取りなしで描く(Graphics g, string drawstr, Color fontColor)
+        {
+            using (var font = new Font(this._font.FontFamily, this._font.Size * SampleFramework.GameWindowSize.RenderScale, this._font.Style, this._font.Unit))
+                System.Windows.Forms.TextRenderer.DrawText(g, drawstr, font, new Point(0, 0), fontColor);
+        }
+        #endregion
+
         protected Bitmap DrawPrivateFont_E(string drawstr, DrawMode drawmode, Color fontColor, Color edgeColor, Color gradationTopColor, Color gradationBottomColor, int edgePt)
         {
             if (this._fontfamily == null || drawstr == null || drawstr == "")
@@ -318,9 +338,8 @@ namespace TJAPlayer3
             stringSize.Height += 5;
 
             //取得した描画サイズを基に、描画先のbitmapを作成する
-            Bitmap bmp = new Bitmap(stringSize.Width + nEdgePt * 2, stringSize.Height + nEdgePt * 3);
-            bmp.MakeTransparent();
-            Graphics g = Graphics.FromImage(bmp);
+            Graphics g;
+            Bitmap bmp = t高精細なBitmapを作る(stringSize.Width + nEdgePt * 2, stringSize.Height + nEdgePt * 3, out g);
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
 
             StringFormat sf = new StringFormat();
@@ -364,7 +383,7 @@ namespace TJAPlayer3
             else
             {
                 // 縁取りなしの描画
-                System.Windows.Forms.TextRenderer.DrawText(g, drawstr, _font, new Point(0, 0), fontColor);
+                t縁取りなしで描く(g, drawstr, fontColor);
             }
 
             _rectStrings = new Rectangle(0, 0, stringSize.Width, stringSize.Height);
@@ -376,6 +395,7 @@ namespace TJAPlayer3
             if (g != null) g.Dispose(); g = null;
             #endregion
 
+            CTexture.t高精細の印を付ける(bmp);
             return bmp;
         }
 
@@ -438,9 +458,8 @@ namespace TJAPlayer3
             stringSize.Height += 5;
 
             //取得した描画サイズを基に、描画先のbitmapを作成する
-            Bitmap bmp = new Bitmap(stringSize.Width + nEdgePt * 2, stringSize.Height + largest * 2);
-            bmp.MakeTransparent();
-            Graphics g = Graphics.FromImage(bmp);
+            Graphics g;
+            Bitmap bmp = t高精細なBitmapを作る(stringSize.Width + nEdgePt * 2, stringSize.Height + largest * 2, out g);
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
 
             StringFormat sf = new StringFormat();
@@ -495,7 +514,7 @@ namespace TJAPlayer3
             else
             {
                 // 縁取りなしの描画
-                System.Windows.Forms.TextRenderer.DrawText(g, drawstr, _font, new Point(0, 0), fontColor);
+                t縁取りなしで描く(g, drawstr, fontColor);
             }
 
 #if debug表示
@@ -511,6 +530,7 @@ namespace TJAPlayer3
             if (g != null) g.Dispose(); g = null;
             #endregion
 
+            CTexture.t高精細の印を付ける(bmp);
             return bmp;
         }
 
@@ -593,7 +613,8 @@ namespace TJAPlayer3
 
             #endregion
 
-            Bitmap bmpCambus = new Bitmap( 160, nHeight );
+            const float K = SampleFramework.GameWindowSize.RenderScale;
+            Bitmap bmpCambus = new Bitmap( (int)Math.Ceiling( 160 * K ), (int)Math.Ceiling( nHeight * K ) );
             Graphics Gcambus = Graphics.FromImage( bmpCambus );
 
             //キャンバス作成→1文字ずつ作成してキャンバスに描画という形がよさそうかな?
@@ -629,10 +650,8 @@ namespace TJAPlayer3
 
                 //Bitmap bmpV = new Bitmap( 36, ( strSize.Height + 12 ) - 6 );
 
-                Bitmap bmpV = new Bitmap((rect正確なサイズ.Width + 12) + nAdded, (rect正確なサイズ.Height) + 12);
-
-                bmpV.MakeTransparent();
-                Graphics gV = Graphics.FromImage(bmpV);
+                Graphics gV;
+				Bitmap bmpV = t高精細なBitmapを作る((rect正確なサイズ.Width + 12) + nAdded, (rect正確なサイズ.Height) + 12, out gV);
                 gV.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
 
 
@@ -761,8 +780,10 @@ namespace TJAPlayer3
                 {
                     nNowPos = 4;
                 }
-                Gcambus.DrawImage( bmpV, (bmpCambus.Width / 2) - (bmpV.Width / 2) + n補正, nNowPos + nY補正 );
-                nNowPos += bmpV.Size.Height - 6;
+                // bmpV・bmpCambus の大きさは実際の画素。位置は論理の画素で決めてから直す。
+                int nV幅 = (int)Math.Round( bmpV.Width / K ), nV高さ = (int)Math.Round( bmpV.Height / K );
+                Gcambus.DrawImage( bmpV, new Rectangle( (int)Math.Round( ( 160 / 2 - nV幅 / 2 + n補正 ) * K ), (int)Math.Round( ( nNowPos + nY補正 ) * K ), bmpV.Width, bmpV.Height ) );
+                nNowPos += nV高さ - 6;
 
                 if( bmpV != null ) bmpV.Dispose(); bmpV = null;
                 if( gCal != null ) gCal.Dispose(); gCal = null;
@@ -783,6 +804,7 @@ namespace TJAPlayer3
             if( Gcambus != null ) Gcambus.Dispose();
 
 			//return bmp;
+            CTexture.t高精細の印を付ける( bmpCambus );
             return bmpCambus;
 		}
 

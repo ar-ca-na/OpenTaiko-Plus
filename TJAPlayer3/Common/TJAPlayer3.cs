@@ -2250,8 +2250,8 @@ for (int i = 0; i < 3; i++) {
 #else
 			settings.Windowed = ConfigIni.bウィンドウモード;
 #endif
-			settings.BackBufferWidth = SampleFramework.GameWindowSize.Width;
-			settings.BackBufferHeight = SampleFramework.GameWindowSize.Height;
+			settings.BackBufferWidth = SampleFramework.GameWindowSize.RenderWidth;
+			settings.BackBufferHeight = SampleFramework.GameWindowSize.RenderHeight;
 //			settings.BackBufferCount = 3;
 			// 書き出しモードは画面を見せる必要がないので、垂直同期で待たない。
 			settings.EnableVSync = ConfigIni.b垂直帰線待ちを行う && !COfflineExport.Enabled;

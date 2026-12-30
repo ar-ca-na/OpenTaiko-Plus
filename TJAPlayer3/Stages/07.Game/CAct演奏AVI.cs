@@ -534,6 +534,7 @@ namespace TJAPlayer3
 		private long ff開始ms;
 		private int ff転写したidx = -1;
 		private CTexture txFf;
+		private Size ff実際の大きさ;
 
 		private void t進行描画_ffmpeg( int x, int y )
 		{
@@ -548,10 +549,13 @@ namespace TJAPlayer3
 			byte[] buf = v.t取り出す( Math.Min( t, v.長さms - 1 ), wait );
 			if ( buf == null && this.txFf == null ) return;
 
-			if ( this.txFf == null || this.txFf.sz画像サイズ.Width != v.W || this.txFf.sz画像サイズ.Height != v.H )
+			if ( this.txFf == null || this.ff実際の大きさ != new Size( v.W, v.H ) )
 			{
 				TJAPlayer3.t安全にDisposeする( ref this.txFf );
 				this.txFf = new CTexture( TJAPlayer3.app.Device, v.W, v.H, Format.A8R8G8B8, Pool.Managed );
+				// 論理画面（1280x720）にちょうど収まる大きさで描かれるようにする。
+				this.txFf.t画像の倍率を設定する( Math.Max( v.W / 1280f, v.H / 720f ) );
+				this.ff実際の大きさ = new Size( v.W, v.H );
 				this.ff転写したidx = -1;
 			}
 			if ( buf != null && v.渡したidx != this.ff転写したidx )
@@ -571,7 +575,7 @@ namespace TJAPlayer3
 				this.ff転写したidx = v.渡したidx;
 			}
 			if ( TJAPlayer3.ConfigIni.eClipDispType == EClipDispType.背景のみ || TJAPlayer3.ConfigIni.eClipDispType == EClipDispType.両方 )
-				this.txFf.t2D描画( TJAPlayer3.app.Device, x + ( 1280 - v.W ) / 2, y + ( 720 - v.H ) / 2 );
+				this.txFf.t2D描画( TJAPlayer3.app.Device, x + ( 1280 - this.txFf.sz画像サイズ.Width ) / 2, y + ( 720 - this.txFf.sz画像サイズ.Height ) / 2 );
 		}
 		#endregion
 

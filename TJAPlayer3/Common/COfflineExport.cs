@@ -793,6 +793,7 @@ namespace TJAPlayer3
         private static void Mux()
         {
             if (videoTmpPath == null || !File.Exists(videoTmpPath)) return;
+            bool できた = false;
             try
             {
                 // --export ならミキサーから引き抜いたもの、
@@ -886,9 +887,11 @@ namespace TJAPlayer3
                 mux.StartInfo.UseShellExecute = false;
                 mux.StartInfo.CreateNoWindow = true;
                 mux.Start();
-                mux.WaitForExit(120000);
+                bool 終わった = mux.WaitForExit(600000);
+                if (!終わった) { mux.Kill(); mux.WaitForExit(5000); }
+                できた = 終わった && mux.ExitCode == 0 && File.Exists(OutPath) && new FileInfo(OutPath).Length > 0;
+                Write(できた ? "音を重ねました。" : "音を重ねられませんでした（ffmpeg の終了コード " + (終わった ? mux.ExitCode.ToString() : "時間切れ") + "）。");
                 mux.Dispose();
-                Write("音を重ねました。");
             }
             catch (Exception e)
             {
@@ -896,7 +899,19 @@ namespace TJAPlayer3
             }
             finally
             {
-                try { if (File.Exists(videoTmpPath)) File.Delete(videoTmpPath); } catch { }
+                // 音の合成に失敗したら、時間をかけて作った映像まで捨てないよう、映像だけのファイルを残す。
+                try
+                {
+                    if (できた) File.Delete(videoTmpPath);
+                    else
+                    {
+                        string 残す先 = OutPath + ".映像だけ.mp4";
+                        if (File.Exists(残す先)) File.Delete(残す先);
+                        File.Move(videoTmpPath, 残す先);
+                        Write("映像だけのファイルを残しました: " + 残す先);
+                    }
+                }
+                catch (Exception e) { Write("映像の一時ファイルの後始末でエラー: " + e.Message); }
                 try { if (audioTmpPath != null && File.Exists(audioTmpPath)) File.Delete(audioTmpPath); } catch { }
                 videoTmpPath = null;
                 audioTmpPath = null;

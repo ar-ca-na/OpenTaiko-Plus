@@ -1292,6 +1292,18 @@ namespace TJAPlayer3
 
         // コンストラクタ
 
+		/// <summary>窓の既定の大きさ。描画と同じ 1920x1080 を基本に、画面に収まらない PC では小さい方にする。</summary>
+		private static System.Drawing.Size sz既定の窓
+		{
+			get
+			{
+				var wa = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+				bool b収まる = wa.Width >= SampleFramework.GameWindowSize.RenderWidth && wa.Height >= SampleFramework.GameWindowSize.RenderHeight;
+				return b収まる
+					? new System.Drawing.Size( SampleFramework.GameWindowSize.RenderWidth, SampleFramework.GameWindowSize.RenderHeight )
+					: new System.Drawing.Size( SampleFramework.GameWindowSize.Width, SampleFramework.GameWindowSize.Height );
+			}
+		}
 		public CConfigIni()
 		{
 #if false		// #23625 2011.1.11 Config.iniからダメージ/回復値の定数変更を行う場合はここを有効にする 087リリースに合わせ機能無効化
@@ -1318,8 +1330,8 @@ namespace TJAPlayer3
 			this.b垂直帰線待ちを行う = true;
 			this.n初期ウィンドウ開始位置X = 0; // #30675 2013.02.04 ikanick add
 			this.n初期ウィンドウ開始位置Y = 0;  
-			this.nウインドウwidth = SampleFramework.GameWindowSize.Width;			// #23510 2010.10.31 yyagi add
-			this.nウインドウheight = SampleFramework.GameWindowSize.Height;			// 
+			this.nウインドウwidth = sz既定の窓.Width;			// #23510 2010.10.31 yyagi add
+			this.nウインドウheight = sz既定の窓.Height;			// 
 			this.nフレーム毎スリープms = -1;			// #xxxxx 2011.11.27 yyagi add
 			this.n非フォーカス時スリープms = 1;			// #23568 2010.11.04 ikanick add
 			this._bGuitar有効 = true;
@@ -1767,7 +1779,7 @@ namespace TJAPlayer3
 			sw.WriteLine( ";   左右矢印   : 停止中に1小節ずつ移動（連打でジャンプポイントへ）" );
 			sw.WriteLine( ";   PgUp/PgDn  : 停止中に TokkunSkipMeasures 小節ずつ移動" );
 			sw.WriteLine( ";   Home/End   : 停止中に最初 / 最後の小節へ" );
-			sw.WriteLine( ";   F5         : tjaファイルを読み直して最初からやり直す" );
+			sw.WriteLine( ";   F5         : tjaファイルを読み直す（いまの位置のまま）" );
 			sw.WriteLine( ";   F6 / F7    : 1P / 2P のオートを切り替える" );
 			sw.WriteLine( "ChartAuthoringMode={0}", this.bChartAuthoring ? 1 : 0 );
 			sw.WriteLine();
@@ -2343,7 +2355,7 @@ namespace TJAPlayer3
 												this.nウインドウwidth = C変換.n値を文字列から取得して範囲内に丸めて返す( str4, 1, 65535, this.nウインドウwidth );
 												if( this.nウインドウwidth <= 0 )
 												{
-													this.nウインドウwidth = SampleFramework.GameWindowSize.Width;
+													this.nウインドウwidth = sz既定の窓.Width;
 												}
 											}
 											else if( str3.Equals( "WindowHeight" ) )		// #23510 2010.10.31 yyagi add
@@ -2351,7 +2363,7 @@ namespace TJAPlayer3
 												this.nウインドウheight = C変換.n値を文字列から取得して範囲内に丸めて返す( str4, 1, 65535, this.nウインドウheight );
 												if( this.nウインドウheight <= 0 )
 												{
-													this.nウインドウheight = SampleFramework.GameWindowSize.Height;
+													this.nウインドウheight = sz既定の窓.Height;
 												}
 											}
 											else if ( str3.Equals( "DoubleClickFullScreen" ) )	// #26752 2011.11.27 yyagi

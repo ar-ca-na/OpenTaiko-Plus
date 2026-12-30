@@ -8,6 +8,7 @@ using System.Diagnostics;
 using SlimDX;
 using SlimDX.Direct3D9;
 
+using GameWindowSize = SampleFramework.GameWindowSize;
 using Device = SampleFramework.DeviceCache;
 
 namespace FDK
@@ -95,6 +96,50 @@ namespace FDK
         /// </summary>
         public static float f画面比率 = 1.0f;
 
+        /// <summary>
+        /// 高精細な画像の倍率。画像の 1 論理ドットに、実際の画素が何個あるか（ふつうは 1）。
+        /// sz画像サイズ・szテクスチャサイズ・描画領域の指定は、すべてこの倍率で割った論理の大きさで扱う。
+        /// </summary>
+        public float f画像の倍率 { get; private set; } = 1f;
+        /// <summary>論理ドット → テクスチャ座標（0〜1）の係数。</summary>
+        private float fU係数, fV係数;
+
+        /// <summary>この名前の画像が元の画像と同じ所にあれば、代わりに読む（例: Notes.png → Notes@1.5x.png）。大きさは元の画像の 1.5 倍（端数切り上げ）。</summary>
+        public const string str高精細の印 = "@1.5x";
+
+        private static readonly float f標準のDPI = t標準のDPI();
+        private static float t標準のDPI()
+        {
+            using (var b = new Bitmap(1, 1)) return b.HorizontalResolution;
+        }
+        /// <summary>画面の画素に合わせて RenderScale 倍で描いた Bitmap に印を付ける（DPI に入れるので、Clone や DrawImage でも正しく扱われる）。</summary>
+        public static void t高精細の印を付ける(Bitmap bitmap)
+        {
+            bitmap.SetResolution(f標準のDPI * GameWindowSize.RenderScale, f標準のDPI * GameWindowSize.RenderScale);
+        }
+        private static float tBitmapの倍率(Bitmap bitmap)
+        {
+            return bitmap.HorizontalResolution == f標準のDPI * GameWindowSize.RenderScale ? GameWindowSize.RenderScale : 1f;
+        }
+
+        /// <summary>画像の倍率を設定し、公開する大きさを論理の大きさにする。テクスチャを作った直後に 1 回だけ呼ぶ。</summary>
+        public void t画像の倍率を設定する(float f倍率)
+        {
+            this.f画像の倍率 = f倍率;
+            this.fU係数 = f倍率 / this.szテクスチャサイズ.Width;
+            this.fV係数 = f倍率 / this.szテクスチャサイズ.Height;
+            if (f倍率 != 1f)
+            {
+                this.sz画像サイズ = t割る(this.sz画像サイズ, f倍率);
+                this.szテクスチャサイズ = t割る(this.szテクスチャサイズ, f倍率);
+            }
+            this.rc全画像 = new Rectangle(0, 0, this.sz画像サイズ.Width, this.sz画像サイズ.Height);
+        }
+        private static Size t割る(Size sz, float f)
+        {
+            return new Size(Math.Max(1, (int)Math.Round(sz.Width / f)), Math.Max(1, (int)Math.Round(sz.Height / f)));
+        }
+
         // コンストラクタ
 
         public CTexture()
@@ -129,7 +174,6 @@ namespace FDK
                 this.Format = format;
                 this.sz画像サイズ = new Size(bitmap.Width, bitmap.Height);
                 this.szテクスチャサイズ = this.t指定されたサイズを超えない最適なテクスチャサイズを返す(device, this.sz画像サイズ);
-                this.rc全画像 = new Rectangle(0, 0, this.sz画像サイズ.Width, this.sz画像サイズ.Height);
 
                 using (var stream = new MemoryStream())
                 {
@@ -138,6 +182,7 @@ namespace FDK
                     int colorKey = unchecked((int)0xFF000000);
                     this.texture = Texture.FromStream(device.UnderlyingDevice, stream, this.szテクスチャサイズ.Width, this.szテクスチャサイズ.Height, 1, Usage.None, format, poolvar, Filter.Point, Filter.None, colorKey);
                 }
+                this.t画像の倍率を設定する(tBitmapの倍率(bitmap));
             }
             catch (Exception e)
             {
@@ -213,7 +258,6 @@ namespace FDK
                 this.Format = format;
                 this.sz画像サイズ = new Size(n幅, n高さ);
                 this.szテクスチャサイズ = this.t指定されたサイズを超えない最適なテクスチャサイズを返す(device, this.sz画像サイズ);
-                this.rc全画像 = new Rectangle(0, 0, this.sz画像サイズ.Width, this.sz画像サイズ.Height);
 
                 using (var bitmap = new Bitmap(1, 1))
                 {
@@ -232,6 +276,7 @@ namespace FDK
                         this.texture = Texture.FromStream(device.UnderlyingDevice, stream, n幅, n高さ, 1, usage, format, pool, Filter.Point, Filter.None, 0);
                     }
                 }
+                this.t画像の倍率を設定する(1f);
             }
             catch
             {
@@ -263,8 +308,11 @@ namespace FDK
             if (!File.Exists(strファイル名))     // #27122 2012.1.13 from: ImageInformation では FileNotFound 例外は返ってこないので、ここで自分でチェックする。わかりやすいログのために。
                 throw new FileNotFoundException(string.Format("ファイルが存在しません。\n[{0}]", strファイル名));
 
-            Byte[] _txData = File.ReadAllBytes(strファイル名);
+            string str高精細 = Path.Combine(Path.GetDirectoryName(strファイル名), Path.GetFileNameWithoutExtension(strファイル名) + str高精細の印 + Path.GetExtension(strファイル名));
+            bool b高精細 = File.Exists(str高精細);
+            Byte[] _txData = File.ReadAllBytes(b高精細 ? str高精細 : strファイル名);
             MakeTexture(device, _txData, format, b黒を透過する, pool);
+            if (b高精細) this.t画像の倍率を設定する(GameWindowSize.RenderScale);
         }
 
         public CTexture(Device device, byte[] txData, Format format, bool b黒を透過する, Pool pool)
@@ -279,7 +327,6 @@ namespace FDK
                 var information = ImageInformation.FromMemory(txData);
                 this.Format = format;
                 this.sz画像サイズ = new Size(information.Width, information.Height);
-                this.rc全画像 = new Rectangle(0, 0, this.sz画像サイズ.Width, this.sz画像サイズ.Height);
                 int colorKey = (b黒を透過する) ? unchecked((int)0xFF000000) : 0;
                 this.szテクスチャサイズ = this.t指定されたサイズを超えない最適なテクスチャサイズを返す(device, this.sz画像サイズ);
 #if TEST_Direct3D9Ex
@@ -289,6 +336,7 @@ namespace FDK
                 //				{
                 //Trace.TraceInformation( "CTexture() start: " );
                 this.texture = Texture.FromMemory(device.UnderlyingDevice, txData, this.sz画像サイズ.Width, this.sz画像サイズ.Height, 1, Usage.None, format, pool, Filter.Point, Filter.None, colorKey);
+                this.t画像の倍率を設定する(1f);
                 //Trace.TraceInformation( "CTexture() end:   " );
                 //				}
             }
@@ -311,7 +359,6 @@ namespace FDK
             {
                 this.Format = format;
                 this.sz画像サイズ = new Size(bitmap.Width, bitmap.Height);
-                this.rc全画像 = new Rectangle(0, 0, this.sz画像サイズ.Width, this.sz画像サイズ.Height);
                 int colorKey = (b黒を透過する) ? unchecked((int)0xFF000000) : 0;
                 this.szテクスチャサイズ = this.t指定されたサイズを超えない最適なテクスチャサイズを返す(device, this.sz画像サイズ);
 #if TEST_Direct3D9Ex
@@ -355,6 +402,7 @@ namespace FDK
                     texture.UnlockRectangle(0);
                     bitmap.UnlockBits(srcBufData);
                 }
+                this.t画像の倍率を設定する(tBitmapの倍率(bitmap));
                 //Trace.TraceInformation( "CTExture() End: " );
             }
             catch
@@ -539,75 +587,20 @@ namespace FDK
 
             if (this.fZ軸中心回転 == 0f)
             {
-                #region [ (A) 回転なし ]
-                //-----------------
-                float f補正値X = -0.5f;    // -0.5 は座標とピクセルの誤差を吸収するための座標補正値。(MSDN参照)
-                float f補正値Y = -0.5f;    //
-                float w = rc画像内の描画領域.Width;
-                float h = rc画像内の描画領域.Height;
-                float f左U値 = ((float)rc画像内の描画領域.Left) / ((float)this.szテクスチャサイズ.Width);
-                float f右U値 = ((float)rc画像内の描画領域.Right) / ((float)this.szテクスチャサイズ.Width);
-                float f上V値 = ((float)rc画像内の描画領域.Top) / ((float)this.szテクスチャサイズ.Height);
-                float f下V値 = ((float)rc画像内の描画領域.Bottom) / ((float)this.szテクスチャサイズ.Height);
-                this.color4.Alpha = ((float)this._opacity) / 255f;
-                int color = this.color4.ToArgb();
-
-                if (this.cvTransformedColoredVertexies == null)
-                    this.cvTransformedColoredVertexies = new TransformedColoredTexturedVertex[4];
-
-                // #27122 2012.1.13 from: 以下、マネージドオブジェクト（＝ガベージ）の量産を抑えるため、new は使わず、メンバに値を１つずつ直接上書きする。
-
-                this.cvTransformedColoredVertexies[0].Position.X = x + f補正値X;
-                this.cvTransformedColoredVertexies[0].Position.Y = y + f補正値Y;
-                this.cvTransformedColoredVertexies[0].Position.Z = depth;
-                this.cvTransformedColoredVertexies[0].Position.W = 1.0f;
-                this.cvTransformedColoredVertexies[0].Color = color;
-                this.cvTransformedColoredVertexies[0].TextureCoordinates.X = f左U値;
-                this.cvTransformedColoredVertexies[0].TextureCoordinates.Y = f上V値;
-
-                this.cvTransformedColoredVertexies[1].Position.X = (x + (w * this.vc拡大縮小倍率.X)) + f補正値X;
-                this.cvTransformedColoredVertexies[1].Position.Y = y + f補正値Y;
-                this.cvTransformedColoredVertexies[1].Position.Z = depth;
-                this.cvTransformedColoredVertexies[1].Position.W = 1.0f;
-                this.cvTransformedColoredVertexies[1].Color = color;
-                this.cvTransformedColoredVertexies[1].TextureCoordinates.X = f右U値;
-                this.cvTransformedColoredVertexies[1].TextureCoordinates.Y = f上V値;
-
-                this.cvTransformedColoredVertexies[2].Position.X = x + f補正値X;
-                this.cvTransformedColoredVertexies[2].Position.Y = (y + (h * this.vc拡大縮小倍率.Y)) + f補正値Y;
-                this.cvTransformedColoredVertexies[2].Position.Z = depth;
-                this.cvTransformedColoredVertexies[2].Position.W = 1.0f;
-                this.cvTransformedColoredVertexies[2].Color = color;
-                this.cvTransformedColoredVertexies[2].TextureCoordinates.X = f左U値;
-                this.cvTransformedColoredVertexies[2].TextureCoordinates.Y = f下V値;
-
-                this.cvTransformedColoredVertexies[3].Position.X = (x + (w * this.vc拡大縮小倍率.X)) + f補正値X;
-                this.cvTransformedColoredVertexies[3].Position.Y = (y + (h * this.vc拡大縮小倍率.Y)) + f補正値Y;
-                this.cvTransformedColoredVertexies[3].Position.Z = depth;
-                this.cvTransformedColoredVertexies[3].Position.W = 1.0f;
-                this.cvTransformedColoredVertexies[3].Color = color;
-                this.cvTransformedColoredVertexies[3].TextureCoordinates.X = f右U値;
-                this.cvTransformedColoredVertexies[3].TextureCoordinates.Y = f下V値;
-
-                device.SetTexture(0, this.texture);
-                device.VertexFormat = TransformedColoredTexturedVertex.Format;
-                t虹色を掛ける(this.cvTransformedColoredVertexies);
-                device.DrawUserPrimitives(PrimitiveType.TriangleStrip, 0, 2, in this.cvTransformedColoredVertexies);
-                //-----------------
-                #endregion
+                this.t2D画面描画(device, x, y, depth, rc画像内の描画領域, false, false);
             }
             else
             {
                 #region [ (B) 回転あり ]
                 //-----------------
-                float f補正値X = ((rc画像内の描画領域.Width % 2) == 0) ? -0.5f : 0f;   // -0.5 は座標とピクセルの誤差を吸収するための座標補正値。(MSDN参照)
-                float f補正値Y = ((rc画像内の描画領域.Height % 2) == 0) ? -0.5f : 0f;  // 3D（回転する）なら補正はいらない。
+                float f補正値X = ((rc画像内の描画領域.Width % 2) == 0) ? -0.5f / GameWindowSize.RenderScale : 0f;   // -0.5 は座標とピクセルの誤差を吸収するための座標補正値。(MSDN参照)
+                float f補正値Y = ((rc画像内の描画領域.Height % 2) == 0) ? -0.5f / GameWindowSize.RenderScale : 0f;  // 3D（回転する）なら補正はいらない。
                 float f中央X = ((float)rc画像内の描画領域.Width) / 2f;
                 float f中央Y = ((float)rc画像内の描画領域.Height) / 2f;
-                float f左U値 = ((float)rc画像内の描画領域.Left) / ((float)this.szテクスチャサイズ.Width);
-                float f右U値 = ((float)rc画像内の描画領域.Right) / ((float)this.szテクスチャサイズ.Width);
-                float f上V値 = ((float)rc画像内の描画領域.Top) / ((float)this.szテクスチャサイズ.Height);
-                float f下V値 = ((float)rc画像内の描画領域.Bottom) / ((float)this.szテクスチャサイズ.Height);
+                float f左U値 = rc画像内の描画領域.Left * this.fU係数;
+                float f右U値 = rc画像内の描画領域.Right * this.fU係数;
+                float f上V値 = rc画像内の描画領域.Top * this.fV係数;
+                float f下V値 = rc画像内の描画領域.Bottom * this.fV係数;
                 this.color4.Alpha = ((float)this._opacity) / 255f;
                 int color = this.color4.ToArgb();
 
@@ -646,7 +639,7 @@ namespace FDK
 
                 float n描画領域内X = x + (rc画像内の描画領域.Width / 2.0f);
                 float n描画領域内Y = y + (rc画像内の描画領域.Height / 2.0f);
-                var vc3移動量 = new Vector3(n描画領域内X - (((float)device.Viewport.Width) / 2f), -(n描画領域内Y - (((float)device.Viewport.Height) / 2f)), 0f);
+                var vc3移動量 = new Vector3(n描画領域内X - (((float)GameWindowSize.Width) / 2f), -(n描画領域内Y - (((float)GameWindowSize.Height) / 2f)), 0f);
 
                 var matrix = Matrix.Identity * Matrix.Scaling(this.vc拡大縮小倍率);
                 matrix *= Matrix.RotationZ(this.fZ軸中心回転);
@@ -670,75 +663,20 @@ namespace FDK
 
             if (this.fZ軸中心回転 == 0f)
             {
-                #region [ (A) 回転なし ]
-                //-----------------
-                float f補正値X = -0.5f;    // -0.5 は座標とピクセルの誤差を吸収するための座標補正値。(MSDN参照)
-                float f補正値Y = -0.5f;    //
-                float w = rc画像内の描画領域.Width;
-                float h = rc画像内の描画領域.Height;
-                float f左U値 = ((float)rc画像内の描画領域.Left) / ((float)this.szテクスチャサイズ.Width);
-                float f右U値 = ((float)rc画像内の描画領域.Right) / ((float)this.szテクスチャサイズ.Width);
-                float f上V値 = ((float)rc画像内の描画領域.Top) / ((float)this.szテクスチャサイズ.Height);
-                float f下V値 = ((float)rc画像内の描画領域.Bottom) / ((float)this.szテクスチャサイズ.Height);
-                this.color4.Alpha = ((float)this._opacity) / 255f;
-                int color = this.color4.ToArgb();
-
-                if (this.cvTransformedColoredVertexies == null)
-                    this.cvTransformedColoredVertexies = new TransformedColoredTexturedVertex[4];
-
-                // #27122 2012.1.13 from: 以下、マネージドオブジェクト（＝ガベージ）の量産を抑えるため、new は使わず、メンバに値を１つずつ直接上書きする。
-
-                this.cvTransformedColoredVertexies[0].Position.X = x + f補正値X;
-                this.cvTransformedColoredVertexies[0].Position.Y = y + f補正値Y;
-                this.cvTransformedColoredVertexies[0].Position.Z = depth;
-                this.cvTransformedColoredVertexies[0].Position.W = 1.0f;
-                this.cvTransformedColoredVertexies[0].Color = color;
-                this.cvTransformedColoredVertexies[0].TextureCoordinates.X = f左U値;
-                this.cvTransformedColoredVertexies[0].TextureCoordinates.Y = f上V値;
-
-                this.cvTransformedColoredVertexies[1].Position.X = (x + (w * this.vc拡大縮小倍率.X)) + f補正値X;
-                this.cvTransformedColoredVertexies[1].Position.Y = y + f補正値Y;
-                this.cvTransformedColoredVertexies[1].Position.Z = depth;
-                this.cvTransformedColoredVertexies[1].Position.W = 1.0f;
-                this.cvTransformedColoredVertexies[1].Color = color;
-                this.cvTransformedColoredVertexies[1].TextureCoordinates.X = f右U値;
-                this.cvTransformedColoredVertexies[1].TextureCoordinates.Y = f上V値;
-
-                this.cvTransformedColoredVertexies[2].Position.X = x + f補正値X;
-                this.cvTransformedColoredVertexies[2].Position.Y = (y + (h * this.vc拡大縮小倍率.Y)) + f補正値Y;
-                this.cvTransformedColoredVertexies[2].Position.Z = depth;
-                this.cvTransformedColoredVertexies[2].Position.W = 1.0f;
-                this.cvTransformedColoredVertexies[2].Color = color;
-                this.cvTransformedColoredVertexies[2].TextureCoordinates.X = f左U値;
-                this.cvTransformedColoredVertexies[2].TextureCoordinates.Y = f下V値;
-
-                this.cvTransformedColoredVertexies[3].Position.X = (x + (w * this.vc拡大縮小倍率.X)) + f補正値X;
-                this.cvTransformedColoredVertexies[3].Position.Y = (y + (h * this.vc拡大縮小倍率.Y)) + f補正値Y;
-                this.cvTransformedColoredVertexies[3].Position.Z = depth;
-                this.cvTransformedColoredVertexies[3].Position.W = 1.0f;
-                this.cvTransformedColoredVertexies[3].Color = color;
-                this.cvTransformedColoredVertexies[3].TextureCoordinates.X = f右U値;
-                this.cvTransformedColoredVertexies[3].TextureCoordinates.Y = f下V値;
-
-                device.SetTexture(0, this.texture);
-                device.VertexFormat = TransformedColoredTexturedVertex.Format;
-                t虹色を掛ける(this.cvTransformedColoredVertexies);
-                device.DrawUserPrimitives(PrimitiveType.TriangleStrip, 0, 2, in this.cvTransformedColoredVertexies);
-                //-----------------
-                #endregion
+                this.t2D画面描画(device, x, y, depth, rc画像内の描画領域, false, false);
             }
             else
             {
                 #region [ (B) 回転あり ]
                 //-----------------
-                float f補正値X = ((rc画像内の描画領域.Width % 2) == 0) ? -0.5f : 0f;   // -0.5 は座標とピクセルの誤差を吸収するための座標補正値。(MSDN参照)
-                float f補正値Y = ((rc画像内の描画領域.Height % 2) == 0) ? -0.5f : 0f;  // 3D（回転する）なら補正はいらない。
+                float f補正値X = ((rc画像内の描画領域.Width % 2) == 0) ? -0.5f / GameWindowSize.RenderScale : 0f;   // -0.5 は座標とピクセルの誤差を吸収するための座標補正値。(MSDN参照)
+                float f補正値Y = ((rc画像内の描画領域.Height % 2) == 0) ? -0.5f / GameWindowSize.RenderScale : 0f;  // 3D（回転する）なら補正はいらない。
                 float f中央X = ((float)rc画像内の描画領域.Width) / 2f;
                 float f中央Y = ((float)rc画像内の描画領域.Height) / 2f;
-                float f左U値 = ((float)rc画像内の描画領域.Left) / ((float)this.szテクスチャサイズ.Width);
-                float f右U値 = ((float)rc画像内の描画領域.Right) / ((float)this.szテクスチャサイズ.Width);
-                float f上V値 = ((float)rc画像内の描画領域.Top) / ((float)this.szテクスチャサイズ.Height);
-                float f下V値 = ((float)rc画像内の描画領域.Bottom) / ((float)this.szテクスチャサイズ.Height);
+                float f左U値 = rc画像内の描画領域.Left * this.fU係数;
+                float f右U値 = rc画像内の描画領域.Right * this.fU係数;
+                float f上V値 = rc画像内の描画領域.Top * this.fV係数;
+                float f下V値 = rc画像内の描画領域.Bottom * this.fV係数;
                 this.color4.Alpha = ((float)this._opacity) / 255f;
                 int color = this.color4.ToArgb();
 
@@ -777,7 +715,7 @@ namespace FDK
 
                 int n描画領域内X = x + (rc画像内の描画領域.Width / 2);
                 int n描画領域内Y = y + (rc画像内の描画領域.Height / 2);
-                var vc3移動量 = new Vector3(n描画領域内X - (((float)device.Viewport.Width) / 2f), -(n描画領域内Y - (((float)device.Viewport.Height) / 2f)), 0f);
+                var vc3移動量 = new Vector3(n描画領域内X - (((float)GameWindowSize.Width) / 2f), -(n描画領域内Y - (((float)GameWindowSize.Height) / 2f)), 0f);
 
                 var matrix = Matrix.Identity * Matrix.Scaling(this.vc拡大縮小倍率);
                 matrix *= Matrix.RotationZ(this.fZ軸中心回転);
@@ -818,60 +756,7 @@ namespace FDK
                 throw new InvalidOperationException("テクスチャは生成されていません。");
 
             this.tレンダリングステートの設定(device);
-
-            float fx = x * CTexture.f画面比率 + CTexture.rc物理画面描画領域.X - 0.5f;   // -0.5 は座標とピクセルの誤差を吸収するための座標補正値。(MSDN参照)
-            float fy = y * CTexture.f画面比率 + CTexture.rc物理画面描画領域.Y - 0.5f;   //
-            float w = rc画像内の描画領域.Width * this.vc拡大縮小倍率.X * CTexture.f画面比率;
-            float h = rc画像内の描画領域.Height * this.vc拡大縮小倍率.Y * CTexture.f画面比率;
-            float f左U値 = ((float)rc画像内の描画領域.Left) / ((float)this.szテクスチャサイズ.Width);
-            float f右U値 = ((float)rc画像内の描画領域.Right) / ((float)this.szテクスチャサイズ.Width);
-            float f上V値 = ((float)rc画像内の描画領域.Top) / ((float)this.szテクスチャサイズ.Height);
-            float f下V値 = ((float)rc画像内の描画領域.Bottom) / ((float)this.szテクスチャサイズ.Height);
-            this.color4.Alpha = ((float)this._opacity) / 255f;
-            int color = this.color4.ToArgb();
-
-
-            if (this.cvTransformedColoredVertexies == null)
-                this.cvTransformedColoredVertexies = new TransformedColoredTexturedVertex[4];
-
-            // 以下、マネージドオブジェクトの量産を抑えるため new は使わない。
-
-            this.cvTransformedColoredVertexies[0].TextureCoordinates.X = f右U値;  // 左上	→ 左下
-            this.cvTransformedColoredVertexies[0].TextureCoordinates.Y = f上V値;
-            this.cvTransformedColoredVertexies[0].Position.X = fx;
-            this.cvTransformedColoredVertexies[0].Position.Y = fy;
-            this.cvTransformedColoredVertexies[0].Position.Z = depth;
-            this.cvTransformedColoredVertexies[0].Position.W = 1.0f;
-            this.cvTransformedColoredVertexies[0].Color = color;
-
-            this.cvTransformedColoredVertexies[1].TextureCoordinates.X = f左U値;  // 右上 → 右下
-            this.cvTransformedColoredVertexies[1].TextureCoordinates.Y = f上V値;
-            this.cvTransformedColoredVertexies[1].Position.X = fx + w;
-            this.cvTransformedColoredVertexies[1].Position.Y = fy;
-            this.cvTransformedColoredVertexies[1].Position.Z = depth;
-            this.cvTransformedColoredVertexies[1].Position.W = 1.0f;
-            this.cvTransformedColoredVertexies[1].Color = color;
-
-            this.cvTransformedColoredVertexies[2].TextureCoordinates.X = f右U値;  // 左下 → 左上
-            this.cvTransformedColoredVertexies[2].TextureCoordinates.Y = f下V値;
-            this.cvTransformedColoredVertexies[2].Position.X = fx;
-            this.cvTransformedColoredVertexies[2].Position.Y = fy + h;
-            this.cvTransformedColoredVertexies[2].Position.Z = depth;
-            this.cvTransformedColoredVertexies[2].Position.W = 1.0f;
-            this.cvTransformedColoredVertexies[2].Color = color;
-
-            this.cvTransformedColoredVertexies[3].TextureCoordinates.X = f左U値;  // 右下 → 右上
-            this.cvTransformedColoredVertexies[3].TextureCoordinates.Y = f下V値;
-            this.cvTransformedColoredVertexies[3].Position.X = fx + w;
-            this.cvTransformedColoredVertexies[3].Position.Y = fy + h;
-            this.cvTransformedColoredVertexies[3].Position.Z = depth;
-            this.cvTransformedColoredVertexies[3].Position.W = 1.0f;
-            this.cvTransformedColoredVertexies[3].Color = color;
-
-            device.SetTexture(0, this.texture);
-            device.VertexFormat = TransformedColoredTexturedVertex.Format;
-            t虹色を掛ける(this.cvTransformedColoredVertexies);
-            device.DrawUserPrimitives(PrimitiveType.TriangleStrip, 2, this.cvTransformedColoredVertexies);
+            this.t2D画面描画(device, x, y, depth, rc画像内の描画領域, true, false);
         }
         public void t2D上下反転描画(Device device, int x, int y, float depth, Rectangle rc画像内の描画領域)
         {
@@ -879,60 +764,64 @@ namespace FDK
                 throw new InvalidOperationException("テクスチャは生成されていません。");
 
             this.tレンダリングステートの設定(device);
+            this.t2D画面描画(device, x, y, depth, rc画像内の描画領域, false, true);
+        }
+        /// <summary>
+        /// 回転しない 2D 描画の本体。論理座標を実際の画面の画素に直して描く。
+        /// </summary>
+        private void t2D画面描画(Device device, float x, float y, float depth, RectangleF rc, bool b左右反転, bool b上下反転)
+        {
+            const float K = GameWindowSize.RenderScale;
+            float 左 = x * K, 右 = (x + rc.Width * this.vc拡大縮小倍率.X) * K;
+            float 上 = y * K, 下 = (y + rc.Height * this.vc拡大縮小倍率.Y) * K;
+            // 拡大縮小していない画像は、ぼけないように画素の境目へそろえる（隣どうしの継ぎ目が空かないように、端ごとに同じ規則で丸める）。
+            if (this.vc拡大縮小倍率.X == 1f && x == (float)Math.Floor(x)) { 左 = t画素にそろえる(左); 右 = t画素にそろえる(右); }
+            if (this.vc拡大縮小倍率.Y == 1f && y == (float)Math.Floor(y)) { 上 = t画素にそろえる(上); 下 = t画素にそろえる(下); }
 
-            float fx = x * CTexture.f画面比率 + CTexture.rc物理画面描画領域.X - 0.5f;   // -0.5 は座標とピクセルの誤差を吸収するための座標補正値。(MSDN参照)
-            float fy = y * CTexture.f画面比率 + CTexture.rc物理画面描画領域.Y - 0.5f;   //
-            float w = rc画像内の描画領域.Width * this.vc拡大縮小倍率.X * CTexture.f画面比率;
-            float h = rc画像内の描画領域.Height * this.vc拡大縮小倍率.Y * CTexture.f画面比率;
-            float f左U値 = ((float)rc画像内の描画領域.Left) / ((float)this.szテクスチャサイズ.Width);
-            float f右U値 = ((float)rc画像内の描画領域.Right) / ((float)this.szテクスチャサイズ.Width);
-            float f上V値 = ((float)rc画像内の描画領域.Top) / ((float)this.szテクスチャサイズ.Height);
-            float f下V値 = ((float)rc画像内の描画領域.Bottom) / ((float)this.szテクスチャサイズ.Height);
+            // 引き伸ばして描くとき、描画領域の外側（1 枚の画像に並んだ隣の絵や、反対側の端）の色がにじまないように、端を画素の中心まで寄せる。
+            float 縁X = t端の余白(this.vc拡大縮小倍率.X, rc.Width), 縁Y = t端の余白(this.vc拡大縮小倍率.Y, rc.Height);
+            float u左 = (rc.Left + 縁X) * this.fU係数, u右 = (rc.Right - 縁X) * this.fU係数;
+            float v上 = (rc.Top + 縁Y) * this.fV係数, v下 = (rc.Bottom - 縁Y) * this.fV係数;
+            if (b左右反転) { float t = u左; u左 = u右; u右 = t; }
+            if (b上下反転) { float t = v上; v上 = v下; v下 = t; }
+
             this.color4.Alpha = ((float)this._opacity) / 255f;
             int color = this.color4.ToArgb();
 
-            if (this.cvTransformedColoredVertexies == null)
-                this.cvTransformedColoredVertexies = new TransformedColoredTexturedVertex[4];
-
-            // 以下、マネージドオブジェクトの量産を抑えるため new は使わない。
-
-            this.cvTransformedColoredVertexies[0].TextureCoordinates.X = f左U値;  // 左上	→ 左下
-            this.cvTransformedColoredVertexies[0].TextureCoordinates.Y = f下V値;
-            this.cvTransformedColoredVertexies[0].Position.X = fx;
-            this.cvTransformedColoredVertexies[0].Position.Y = fy;
-            this.cvTransformedColoredVertexies[0].Position.Z = depth;
-            this.cvTransformedColoredVertexies[0].Position.W = 1.0f;
-            this.cvTransformedColoredVertexies[0].Color = color;
-
-            this.cvTransformedColoredVertexies[1].TextureCoordinates.X = f右U値;  // 右上 → 右下
-            this.cvTransformedColoredVertexies[1].TextureCoordinates.Y = f下V値;
-            this.cvTransformedColoredVertexies[1].Position.X = fx + w;
-            this.cvTransformedColoredVertexies[1].Position.Y = fy;
-            this.cvTransformedColoredVertexies[1].Position.Z = depth;
-            this.cvTransformedColoredVertexies[1].Position.W = 1.0f;
-            this.cvTransformedColoredVertexies[1].Color = color;
-
-            this.cvTransformedColoredVertexies[2].TextureCoordinates.X = f左U値;  // 左下 → 左上
-            this.cvTransformedColoredVertexies[2].TextureCoordinates.Y = f上V値;
-            this.cvTransformedColoredVertexies[2].Position.X = fx;
-            this.cvTransformedColoredVertexies[2].Position.Y = fy + h;
-            this.cvTransformedColoredVertexies[2].Position.Z = depth;
-            this.cvTransformedColoredVertexies[2].Position.W = 1.0f;
-            this.cvTransformedColoredVertexies[2].Color = color;
-
-            this.cvTransformedColoredVertexies[3].TextureCoordinates.X = f右U値;  // 右下 → 右上
-            this.cvTransformedColoredVertexies[3].TextureCoordinates.Y = f上V値;
-            this.cvTransformedColoredVertexies[3].Position.X = fx + w;
-            this.cvTransformedColoredVertexies[3].Position.Y = fy + h;
-            this.cvTransformedColoredVertexies[3].Position.Z = depth;
-            this.cvTransformedColoredVertexies[3].Position.W = 1.0f;
-            this.cvTransformedColoredVertexies[3].Color = color;
+            // マネージドオブジェクトの量産を抑えるため new は使わず、メンバに値を直接上書きする。
+            var v = this.cvTransformedColoredVertexies;
+            t頂点を置く(ref v[0], 左, 上, depth, color, u左, v上);
+            t頂点を置く(ref v[1], 右, 上, depth, color, u右, v上);
+            t頂点を置く(ref v[2], 左, 下, depth, color, u左, v下);
+            t頂点を置く(ref v[3], 右, 下, depth, color, u右, v下);
 
             device.SetTexture(0, this.texture);
             device.VertexFormat = TransformedColoredTexturedVertex.Format;
-            t虹色を掛ける(this.cvTransformedColoredVertexies);
-            device.DrawUserPrimitives(PrimitiveType.TriangleStrip, 2, in this.cvTransformedColoredVertexies);
+            t虹色を掛ける(v);
+            device.DrawUserPrimitives(PrimitiveType.TriangleStrip, 0, 2, in v);
         }
+        private static void t頂点を置く(ref TransformedColoredTexturedVertex v, float x, float y, float z, int color, float tu, float tv)
+        {
+            v.Position.X = x - 0.5f;    // -0.5 は座標とピクセルの誤差を吸収するための座標補正値。(MSDN参照)
+            v.Position.Y = y - 0.5f;
+            v.Position.Z = z;
+            v.Position.W = 1.0f;
+            v.Color = color;
+            v.TextureCoordinates.X = tu;
+            v.TextureCoordinates.Y = tv;
+        }
+        private static float t画素にそろえる(float f)
+        {
+            return (float)Math.Ceiling(f - 0.5f);
+        }
+        private float t端の余白(float f拡大率, float f幅)
+        {
+            // s: 画像の 1 画素を、画面の何画素に引き伸ばすか
+            float s = Math.Abs(f拡大率) * GameWindowSize.RenderScale / this.f画像の倍率;
+            if (s <= 1f) return 0f;
+            return Math.Min((0.5f - 0.5f / s) / this.f画像の倍率, Math.Abs(f幅) / 2f);
+        }
+
         public void t2D上下反転描画(Device device, Point pt)
         {
             this.t2D上下反転描画(device, pt.X, pt.Y, 1f, this.rc全画像);
@@ -985,10 +874,10 @@ namespace FDK
             float x = ((float)rc画像内の描画領域.Width) / 2f;
             float y = ((float)rc画像内の描画領域.Height) / 2f;
             float z = 0.0f;
-            float f左U値 = ((float)rc画像内の描画領域.Left) / ((float)this.szテクスチャサイズ.Width);
-            float f右U値 = ((float)rc画像内の描画領域.Right) / ((float)this.szテクスチャサイズ.Width);
-            float f上V値 = ((float)rc画像内の描画領域.Top) / ((float)this.szテクスチャサイズ.Height);
-            float f下V値 = ((float)rc画像内の描画領域.Bottom) / ((float)this.szテクスチャサイズ.Height);
+            float f左U値 = rc画像内の描画領域.Left * this.fU係数;
+            float f右U値 = rc画像内の描画領域.Right * this.fU係数;
+            float f上V値 = rc画像内の描画領域.Top * this.fV係数;
+            float f下V値 = rc画像内の描画領域.Bottom * this.fV係数;
             this.color4.Alpha = ((float)this._opacity) / 255f;
             int color = this.color4.ToArgb();
 
@@ -1053,10 +942,10 @@ namespace FDK
             float x = 0.0f;
             float y = 0.0f;
             float z = 0.0f;
-            float f左U値 = ((float)rc画像内の描画領域.Left) / ((float)this.szテクスチャサイズ.Width);
-            float f右U値 = ((float)rc画像内の描画領域.Right) / ((float)this.szテクスチャサイズ.Width);
-            float f上V値 = ((float)rc画像内の描画領域.Top) / ((float)this.szテクスチャサイズ.Height);
-            float f下V値 = ((float)rc画像内の描画領域.Bottom) / ((float)this.szテクスチャサイズ.Height);
+            float f左U値 = rc画像内の描画領域.Left * this.fU係数;
+            float f右U値 = rc画像内の描画領域.Right * this.fU係数;
+            float f上V値 = rc画像内の描画領域.Top * this.fV係数;
+            float f下V値 = rc画像内の描画領域.Bottom * this.fV係数;
             this.color4.Alpha = ((float)this._opacity) / 255f;
             int color = this.color4.ToArgb();
 
@@ -1129,6 +1018,7 @@ namespace FDK
         private int _opacity;
         private bool bDispose完了済み;
         private PositionColoredTexturedVertex[] cvPositionColoredVertexies;
+        private TransformedColoredTexturedVertex[] v画面頂点 = new TransformedColoredTexturedVertex[0];
         protected TransformedColoredTexturedVertex[] cvTransformedColoredVertexies = new TransformedColoredTexturedVertex[]
         {
             new TransformedColoredTexturedVertex(),
@@ -1158,7 +1048,7 @@ namespace FDK
         {
             if (!b虹色) return;
             for (int i = 0; i < v.Length; i++)
-                v[i].Color = t虹色の頂点色(v[i].Color, v[i].Position.X, v[i].Position.Y);
+                v[i].Color = t虹色の頂点色(v[i].Color, v[i].Position.X / GameWindowSize.RenderScale, v[i].Position.Y / GameWindowSize.RenderScale);
         }
         private static void t虹色を掛ける(PositionColoredTexturedVertex[] v)
         {
@@ -1193,6 +1083,7 @@ namespace FDK
 		/// <summary>
 		/// 頂点（画面座標・色・UV）をそのまま三角形の並び（TriangleList）で描く。
 		/// 細い棒をたくさん描くとき（音声波形など）に、1 本ずつ t2D描画 するより 1 回でまとめて描くため。
+		/// 座標は論理座標（-0.5 の補正はここで付けるので、足さずに渡す）。
 		/// </summary>
 		public void t2D頂点描画(Device device, TransformedColoredTexturedVertex[] v頂点, int n三角形の数)
 		{
@@ -1201,7 +1092,15 @@ namespace FDK
 			this.tレンダリングステートの設定(device);
 			device.SetTexture(0, this.texture);
 			device.VertexFormat = TransformedColoredTexturedVertex.Format;
-			device.DrawUserPrimitives(PrimitiveType.TriangleList, 0, n三角形の数, in v頂点);
+			int n = Math.Min(n三角形の数 * 3, v頂点.Length);
+			if (this.v画面頂点.Length < n) this.v画面頂点 = new TransformedColoredTexturedVertex[n];
+			for (int i = 0; i < n; i++)
+			{
+			    this.v画面頂点[i] = v頂点[i];
+			    this.v画面頂点[i].Position.X = v頂点[i].Position.X * GameWindowSize.RenderScale - 0.5f;
+			    this.v画面頂点[i].Position.Y = v頂点[i].Position.Y * GameWindowSize.RenderScale - 0.5f;
+			}
+			device.DrawUserPrimitives(PrimitiveType.TriangleList, 0, n三角形の数, in this.v画面頂点);
 		}
 
 		private void tレンダリングステートの設定(Device device)

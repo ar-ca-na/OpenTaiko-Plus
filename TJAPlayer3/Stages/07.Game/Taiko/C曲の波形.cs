@@ -336,8 +336,7 @@ namespace TJAPlayer3
 
 		private static void t四角を足す(TransformedColoredTexturedVertex[] v, ref int n, float x, float y, float w, float h, int color)
 		{
-			// -0.5 は座標とピクセルのずれの補正（CTexture.t2D描画 と同じ）
-			float x0 = x - 0.5f, y0 = y - 0.5f, x1 = x + w - 0.5f, y1 = y + h - 0.5f;
+			float x0 = x, y0 = y, x1 = x + w, y1 = y + h;
 			var uv = new Vector2(0.5f, 0.5f);
 			v[n++] = new TransformedColoredTexturedVertex(new Vector4(x0, y0, 1f, 1f), color, uv);
 			v[n++] = new TransformedColoredTexturedVertex(new Vector4(x1, y0, 1f, 1f), color, uv);

@@ -2426,8 +2426,8 @@ namespace TJAPlayer3
 
 		private static CTexture GenerateTitleTextureTate(TitleTextureKey titleTextureKey)
 		{
-			using (var bmp = new Bitmap(titleTextureKey.cPrivateFastFont.DrawPrivateFont(
-				titleTextureKey.str文字, titleTextureKey.forecolor, titleTextureKey.backcolor, true)))
+			using (var bmp = titleTextureKey.cPrivateFastFont.DrawPrivateFont(
+				titleTextureKey.str文字, titleTextureKey.forecolor, titleTextureKey.backcolor, true))
 			{
 				CTexture tx文字テクスチャ = TJAPlayer3.tテクスチャの生成(bmp, false);
 				if (tx文字テクスチャ.szテクスチャサイズ.Width > titleTextureKey.maxWidth)
@@ -2444,8 +2444,8 @@ namespace TJAPlayer3
 
 		private static CTexture GenerateTitleTexture(TitleTextureKey titleTextureKey)
 	    {
-			using (var bmp = new Bitmap(titleTextureKey.cPrivateFastFont.DrawPrivateFont(
-	            titleTextureKey.str文字, titleTextureKey.forecolor, titleTextureKey.backcolor, titleTextureKey.secondEdge)))
+			using (var bmp = titleTextureKey.cPrivateFastFont.DrawPrivateFont(
+	            titleTextureKey.str文字, titleTextureKey.forecolor, titleTextureKey.backcolor, titleTextureKey.secondEdge))
 	        {
 	            CTexture tx文字テクスチャ = TJAPlayer3.tテクスチャの生成(bmp, false);
 	            if (tx文字テクスチャ.szテクスチャサイズ.Width > titleTextureKey.maxWidth)

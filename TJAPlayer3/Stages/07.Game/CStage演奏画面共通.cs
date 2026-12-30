@@ -132,11 +132,15 @@ namespace TJAPlayer3
             
 
 
+            // 前の曲の数が残っていると、曲を続けて遊ぶほど nAddScoreNiji（スコアランクの基準）が小さくなる。
+            Array.Clear(nNoteCount, 0, nNoteCount.Length);
+            Array.Clear(nBalloonCount, 0, nBalloonCount.Length);
+
             if (TJAPlayer3.DTX.bチップがある.Branch)
             {
                 for (int i = 0; i < TJAPlayer3.DTX.listChip_Branch[2].Count; i++)
                 {
-                    nNoteCount[0] = TJAPlayer3.DTX.listChip_Branch[2].Where(num => num.nチャンネル番号 > 16 && num.nチャンネル番号 < 21).Count();
+                    if (TJAPlayer3.DTX.listChip_Branch[2][i].nチャンネル番号 > 16 && TJAPlayer3.DTX.listChip_Branch[2][i].nチャンネル番号 < 21) nNoteCount[0]++;
                     nBalloonCount[0] += TJAPlayer3.DTX.listChip_Branch[2][i].nRollCount;
                 }
             }
@@ -144,7 +148,7 @@ namespace TJAPlayer3
             {
                 for (int i = 0; i < TJAPlayer3.DTX.listChip.Count; i++)
                 {
-                    nNoteCount[0] = TJAPlayer3.DTX.listChip.Where(num => num.nチャンネル番号 > 16 && num.nチャンネル番号 < 21).Count();
+                    if (TJAPlayer3.DTX.listChip[i].nチャンネル番号 > 16 && TJAPlayer3.DTX.listChip[i].nチャンネル番号 < 21) nNoteCount[0]++;
                     nBalloonCount[0] += TJAPlayer3.DTX.listChip[i].nRollCount;
                 }
             }
@@ -156,7 +160,7 @@ namespace TJAPlayer3
                 {
                     for (int i = 0; i < TJAPlayer3.DTX_2P.listChip_Branch[2].Count; i++)
                     {
-                        nNoteCount[1] = TJAPlayer3.DTX_2P.listChip_Branch[2].Where(num => num.nチャンネル番号 > 16 && num.nチャンネル番号 < 21).Count();
+                        if (TJAPlayer3.DTX_2P.listChip_Branch[2][i].nチャンネル番号 > 16 && TJAPlayer3.DTX_2P.listChip_Branch[2][i].nチャンネル番号 < 21) nNoteCount[1]++;
                         nBalloonCount[1] += TJAPlayer3.DTX_2P.listChip_Branch[2][i].nRollCount;
                     }
                 }
@@ -164,7 +168,7 @@ namespace TJAPlayer3
                 {
                     for (int i = 0; i < TJAPlayer3.DTX_2P.listChip.Count; i++)
                     {
-                        nNoteCount[1] = TJAPlayer3.DTX_2P.listChip.Where(num => num.nチャンネル番号 > 16 && num.nチャンネル番号 < 21).Count();
+                        if (TJAPlayer3.DTX_2P.listChip[i].nチャンネル番号 > 16 && TJAPlayer3.DTX_2P.listChip[i].nチャンネル番号 < 21) nNoteCount[1]++;
                         nBalloonCount[1] += TJAPlayer3.DTX_2P.listChip[i].nRollCount;
                     }
                 }
@@ -174,7 +178,7 @@ namespace TJAPlayer3
             for (int k = 0; k < TJAPlayer3.ConfigIni.nPlayerCount; k++)
             {
                 //nAddScoreNiji = (1000000 - (15 * RollTimems * 100) - (nBalloonCount * 100)) / TJAPlayer3.DTX.listChip.Count;
-                if (nNoteCount[k] == 0 && nBalloonCount[k] == 0)
+                if (nNoteCount[k] == 0)   // 風船だけの譜面で 0 で割らないように
                 {
                     nAddScoreNiji[k] = 1000000;
                 }

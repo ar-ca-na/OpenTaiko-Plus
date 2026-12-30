@@ -347,8 +347,8 @@ namespace SampleFramework
                         newSettings.BackBufferHeight = 0;
                         if (newSettings.Direct3D9 != null)
                         {
-							newSettings.Direct3D9.PresentParameters.BackBufferWidth = GameWindowSize.Width;	// #23510 2010.10.31 add yyagi: to avoid setting BackBufferSize=ClientSize
-							newSettings.Direct3D9.PresentParameters.BackBufferHeight = GameWindowSize.Height;	// #23510 2010.10.31 add yyagi: to avoid setting BackBufferSize=ClientSize
+							newSettings.Direct3D9.PresentParameters.BackBufferWidth = GameWindowSize.RenderWidth;	// #23510 2010.10.31 add yyagi: to avoid setting BackBufferSize=ClientSize
+							newSettings.Direct3D9.PresentParameters.BackBufferHeight = GameWindowSize.RenderHeight;	// #23510 2010.10.31 add yyagi: to avoid setting BackBufferSize=ClientSize
                         }
 
                         CreateDevice(newSettings);
@@ -381,8 +381,8 @@ namespace SampleFramework
 			{
 				newSettings.BackBufferWidth = 0;
 				newSettings.BackBufferHeight = 0;
-				newSettings.Direct3D9.PresentParameters.BackBufferWidth = GameWindowSize.Width;		// #23510 2010.10.31 add yyagi: to avoid setting BackBufferSize=ClientSize
-				newSettings.Direct3D9.PresentParameters.BackBufferHeight = GameWindowSize.Height;	// 
+				newSettings.Direct3D9.PresentParameters.BackBufferWidth = GameWindowSize.RenderWidth;		// #23510 2010.10.31 add yyagi: to avoid setting BackBufferSize=ClientSize
+				newSettings.Direct3D9.PresentParameters.BackBufferHeight = GameWindowSize.RenderHeight;	// 
 				CreateDevice( newSettings );
 			}
 		}
