@@ -23,7 +23,7 @@ namespace TJAPlayer3
 		{
             this.bEsc有効 = false;
 			// この画面に来る度に、メニューを作り直す。オフセットの項目も Config の値から始まるので、
-			// 「続ける」で閉じたときの変更はここで捨てられる。
+			// 「続ける」で閉じたときのオフセットの変更はここで捨てられる（音量は動かしたときに Config へ入れてある）。
 			this.l項目 = MakeListCItemBase();
 			base.Initialize( this.l項目, true, QuickCfgTitle, 0 );
 		}
@@ -43,7 +43,30 @@ namespace TJAPlayer3
 			// ここで変えた値は「やり直し」か「演奏中止」を選んだときだけ Config に入れる。
 			l.Add( this.itemオフセット = new CItemInteger( "全体オフセット", -99, 99, TJAPlayer3.ConfigIni.nGlobalOffsetMs ) );
 
+			// 音量（設定画面の SONGVOL・SEVOL・VOICEVOL と同じ値）。こちらは動かした瞬間に効き、そのまま Config に残る。
+			l.Add( this.item音楽 = this.t音量の項目( "音楽の音量", TJAPlayer3.ConfigIni.SongPlaybackLevel ) );
+			l.Add( this.item効果音 = this.t音量の項目( "効果音の音量", TJAPlayer3.ConfigIni.SoundEffectLevel ) );
+			l.Add( this.itemボイス = this.t音量の項目( "ボイスの音量", TJAPlayer3.ConfigIni.VoiceLevel ) );
+
 			return l;
+		}
+
+		private CItemInteger t音量の項目( string str項目名, int n初期値 )
+		{
+			// 1 ずつだと端まで遠いので、曲選択の音量キーと同じ刻み（Config の KeyboardSoundLevelIncrement）で動かす。
+			return new CItemInteger( str項目名, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, n初期値 )
+			{
+				n刻み = Math.Max( 1, TJAPlayer3.ConfigIni.KeyboardSoundLevelIncrement )
+			};
+		}
+
+		/// <summary>音量の項目の値を Config へ写す。Config の値が変わると、鳴っている音・止めている音の両方にすぐ効く。</summary>
+		private void t音量を反映する()
+		{
+			// 値が同じときは Config 側が何もしない。
+			TJAPlayer3.ConfigIni.SongPlaybackLevel = this.item音楽.n現在の値;
+			TJAPlayer3.ConfigIni.SoundEffectLevel = this.item効果音.n現在の値;
+			TJAPlayer3.ConfigIni.VoiceLevel = this.itemボイス.n現在の値;
 		}
 
 		/// <summary>
@@ -77,6 +100,8 @@ namespace TJAPlayer3
 
 		public override void t進行描画sub()
 		{
+			this.t音量を反映する();
+
             if( this.bやり直しを選択した )
             {
                 if( !sw.IsRunning )
@@ -101,7 +126,7 @@ namespace TJAPlayer3
                 item == this.item続ける ? EOrder.Continue :
                 ( item != null && item == this.itemやり直し ) ? EOrder.Redoing :
                 item == this.item演奏中止 ? EOrder.Return :
-                EOrder.Default;   // 全体オフセット（決定で編集の開始・終了。基底クラスが処理する）
+                EOrder.Default;   // 全体オフセット・音量（決定で編集の開始・終了。基底クラスが処理する）
 
             switch ( eOrder )
             {
@@ -199,6 +224,9 @@ namespace TJAPlayer3
 		private CItemBase itemやり直し;
 		private CItemBase item演奏中止;
 		private CItemInteger itemオフセット;
+		private CItemInteger item音楽;
+		private CItemInteger item効果音;
+		private CItemInteger itemボイス;
 		private bool bオフセットを変えた;
 		/// <summary>開いたとき、特訓モード（作譜支援）の Space で止めていたか。開いた側が立てる。</summary>
 		public bool b特訓で止めていた;

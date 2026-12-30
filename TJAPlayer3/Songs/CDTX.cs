@@ -1855,7 +1855,12 @@ namespace TJAPlayer3
                 }
                 #endregion
 
-                this.tSenotes_Core_V2(list音符のみのリスト);
+                // 固定した文字は、ドとカが入れ替わらなかった音符にだけ残す。
+                foreach (var chip in list音符のみのリスト)
+                    if (chip.IsFixedSENote
+                        && ((chip.nチャンネル番号 == 0x11 && chip.nSenote > 2) || (chip.nチャンネル番号 == 0x12 && chip.nSenote < 3)))
+                        chip.IsFixedSENote = false;
+                this.tSenotes_Core_V2(list音符のみのリスト, true);
 
             }
 
@@ -2866,9 +2871,9 @@ namespace TJAPlayer3
                 {
                     if (!string.IsNullOrEmpty(input[n]) && (input[n].Substring(0, 1) == "#" || this.CharConvertNote(input[n].Substring(0, 1)) != -1))
                     {
-                        if (input[n].StartsWith("BALLOON") || input[n].StartsWith("BPM"))
+                        if (input[n][0] != '#' && (input[n].StartsWith("BALLOON") || input[n].IndexOf(':') >= 0))
                         {
-                            //A～Fで始まる命令が削除されない不具合の対策
+                            //A～Fで始まる命令が削除されない不具合の対策（BPM: BGMOVIE: BGIMAGE: など、「:」のある行は音符ではない）
                         }
                         else
                         {
@@ -2880,7 +2885,7 @@ namespace TJAPlayer3
                 {
                     if (!string.IsNullOrEmpty(input[n]) && this.CharConvertNote(input[n].Substring(0, 1)) != -1)
                     {
-                        if (input[n].StartsWith("BALLOON") || input[n].StartsWith("BPM"))
+                        if (input[n].StartsWith("BALLOON") || input[n].IndexOf(':') >= 0)
                         {
                             //A～Fで始まる命令が削除されない不具合の対策
                         }
@@ -3198,10 +3203,14 @@ namespace TJAPlayer3
                 #endregion
 
                 //指定したコースの譜面の命令を消去する。
+                var str全コースの譜面 = (string[])strSplitした譜面.Clone();
                 strSplitした譜面[n読み込むコース] = CDTXStyleExtractor.tセッション譜面がある(
                     strSplitした譜面[n読み込むコース],
                     TJAPlayer3.ConfigIni.nPlayerCount > 1 ? (this.nPlayerSide + 1) : 0,
-                    this.strファイル名の絶対パス);
+                    this.strファイル名の絶対パス,
+                    out int n選んだ譜面);
+                this.bコ指定 = this.tコの指定を読む(str全コースの譜面, n読み込むコース, n選んだ譜面);
+                this.nコ指定の小節 = this.nコ指定の位置 = 0;
 
                 //命令をすべて消去した譜面
                 var str命令消去譜面 = strSplitした譜面[n読み込むコース].Split(this.dlmtEnter, StringSplitOptions.RemoveEmptyEntries);
@@ -3303,6 +3312,51 @@ namespace TJAPlayer3
                 //    stream.Close();
                 //}
                 #endregion
+            }
+        }
+
+        /// <summary>「コ」にする音符（[小節][文字の位置]）。指定が無ければ null。</summary>
+        private bool[][] bコ指定;
+        private int nコ指定の小節, nコ指定の位置;
+
+        /// <summary>
+        /// 「コ」の指定ファイル（曲名.senotes.txt）を読む。無ければ作る。演奏のために譜面を読むときだけ（曲一覧を作るときは何もしない）。
+        /// </summary>
+        private bool[][] tコの指定を読む(string[] str全コースの譜面, int nコース, int n選んだ譜面)
+        {
+            if (this.bヘッダのみ || !this.bSession譜面を読み込む || n選んだ譜面 < 0) return null;
+            try
+            {
+                string[] str難易度 = { "Easy", "Normal", "Hard", "Oni", "Edit", "Tower", "Dan" };
+                var l全譜面 = new List<CSENotes指定.C譜面>();
+                CSENotes指定.C譜面 演奏する譜面 = null;
+                for (int c = 0; c < str全コースの譜面.Length && c < str難易度.Length; c++)
+                {
+                    if (string.IsNullOrEmpty(str全コースの譜面[c])) continue;
+                    int n = 0;
+                    foreach (var s in CDTXStyleExtractor.t譜面を並べる(str全コースの譜面[c]))
+                    {
+                        var 譜面 = new CSENotes指定.C譜面
+                        {
+                            str難易度 = str難易度[c],
+                            strSTYLE = s[0],
+                            strSTART = s[1],
+                            // 本体が音符として読む行とそろえる
+                            str行 = this.tコマンド行を削除したTJAを返す(s[2].Split(this.dlmtEnter, StringSplitOptions.RemoveEmptyEntries), 1),
+                        };
+                        l全譜面.Add(譜面);
+                        if (c == nコース && n == n選んだ譜面) 演奏する譜面 = 譜面;
+                        n++;
+                    }
+                }
+                CSENotes指定.t何個目かを付ける(l全譜面);
+                return CSENotes指定.t読む(this.strファイル名の絶対パス, l全譜面, 演奏する譜面);
+            }
+            catch (Exception ex)
+            {
+                // 書き込めないフォルダなど。指定なしとして演奏は続ける。
+                Trace.TraceWarning("「コ」の指定ファイルを使えませんでした。({0})", ex.Message);
+                return null;
             }
         }
 
@@ -4323,6 +4377,8 @@ namespace TJAPlayer3
                     {
                         if (InputText.Substring(n, 1) == ",")
                         {
+                            this.nコ指定の小節++;
+                            this.nコ指定の位置 = 0;
                             this.n現在の小節数++;
                             this.b小節線を挿入している = false;
                             return;
@@ -4335,6 +4391,13 @@ namespace TJAPlayer3
 
 
                         int nObjectNum = this.CharConvertNote(InputText.Substring(n, 1));
+
+                        // 「コ」の指定ファイルで k になっている音符か
+                        bool bコにする = nObjectNum == 1 && this.bコ指定 != null
+                            && this.nコ指定の小節 < this.bコ指定.Length
+                            && this.nコ指定の位置 < this.bコ指定[this.nコ指定の小節].Length
+                            && this.bコ指定[this.nコ指定の小節][this.nコ指定の位置];
+                        this.nコ指定の位置++;
 
                         if (nObjectNum != 0)
                         {
@@ -4483,6 +4546,11 @@ namespace TJAPlayer3
                                 {
                                     chip.IsFixedSENote = true;
                                     chip.nSenote = FixSENote - 1;
+                                }
+                                if (bコにする)
+                                {
+                                    chip.IsFixedSENote = true;
+                                    chip.nSenote = 2;
                                 }
 
                                 #region[ 固定される種類のsenotesはここで設定しておく。 ]
@@ -6747,6 +6815,11 @@ namespace TJAPlayer3
             double[] scroll = new double[7];
             double time_tmp;
 
+            // この処理は隣の音符にも書き込むので、固定した音符（#SENOTECHANGE・「コ」の指定）の値を控えておき、最後に戻す。
+            var 固定 = ignoreSENote
+                ? list音符のみのリスト.Where(c => c.IsFixedSENote).Select(c => new KeyValuePair<CChip, int>(c, c.nSenote)).ToList()
+                : new List<KeyValuePair<CChip, int>>();
+
             for (int i = 0; i < list音符のみのリスト.Count; i++)
             {
                 for (int j = 0; j < 7; j++)
@@ -6921,6 +6994,12 @@ namespace TJAPlayer3
                         break;
                 }
             }
+
+            // 「コ」は指定ファイルで k にした音符だけに出す。自動で選ばれたぶんは「ド」にする。
+            foreach (var chip in list音符のみのリスト)
+                if (chip.nSenote == 2) chip.nSenote = 1;
+            foreach (var kv in 固定)
+                kv.Key.nSenote = kv.Value;
         }
 
         /// <summary>

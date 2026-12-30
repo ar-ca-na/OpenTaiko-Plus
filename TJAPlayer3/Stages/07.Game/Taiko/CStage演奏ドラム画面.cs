@@ -926,10 +926,10 @@ namespace TJAPlayer3
             // Input adjust here
 		    var nInputAdjustTimeMs = TJAPlayer3.ConfigIni.nInputAdjustTimeMs;
 
-			for( int nPad = 0; nPad < (int) Eパッド.MAX; nPad++ )		// #27029 2012.1.4 from: <10 to <=10; Eパッドの要素が１つ（HP）増えたため。
+			for( int n押したパッド = 0; n押したパッド < (int) Eパッド.MAX; n押したパッド++ )		// #27029 2012.1.4 from: <10 to <=10; Eパッドの要素が１つ（HP）増えたため。
 																		//		  2012.1.5 yyagi: (int)Eパッド.MAX に変更。Eパッドの要素数への依存を無くすため。
 			{
-				List<STInputEvent> listInputEvent = TJAPlayer3.Pad.GetEvents( E楽器パート.DRUMS, (Eパッド) nPad );
+				List<STInputEvent> listInputEvent = TJAPlayer3.Pad.GetEvents( E楽器パート.DRUMS, (Eパッド) n押したパッド );
 
 				if( ( listInputEvent == null ) || ( listInputEvent.Count == 0 ) )
 					continue;
@@ -940,6 +940,8 @@ namespace TJAPlayer3
 				{
 					if( !inputEvent.b押された )
 						continue;
+
+                    int nPad = n押したパッド;
 
                     long nTime = (long)(((inputEvent.nTimeStamp + nInputAdjustTimeMs - CSound管理.rc演奏用タイマ.n前回リセットした時のシステム時刻) * (((double)TJAPlayer3.ConfigIni.n演奏速度) / 20.0)));
                     //int nPad09 = ( nPad == (int) Eパッド.HP ) ? (int) Eパッド.BD : nPad;		// #27029 2012.1.5 yyagi
@@ -972,13 +974,34 @@ namespace TJAPlayer3
                         break;
                     else if ((TJAPlayer3.ConfigIni.b太鼓パートAutoPlay2P || TJAPlayer3.ConfigIni.nAILevel > 0) && (nPad >= 16 && nPad <= 19))
                         break;
-                    var padTo = nUsePlayer == 0 ? nPad - 12 : nPad - 12 - 4;
-                    var isDon = padTo < 2 ? true : false;
 
                     CDTX.CChip chipNoHit = r指定時刻に一番近い未ヒットChipを過去方向優先で検索する(nTime, nUsePlayer);
                     E判定 e判定 = (chipNoHit != null) ? this.e指定時刻からChipのJUDGEを返す(nTime, chipNoHit) : E判定.Miss;
 
                     e判定 = AlterJudgement(nUsePlayer, e判定, false);
+
+                    // 連打・風船連打の間は、ふち（青）のキーも同じ側の面（赤）として扱う。音と太鼓の光り方も面になる。
+                    // b連打中 は 1 打目が入ってから立つので、1 打目は「流れている連打の上にいるか」で見る（割れた風船は bHit が立つ）。
+                    CDTX.CChip chip連打 = this.chip現在処理中の連打チップ[nUsePlayer];
+                    if (!this.b連打中[nUsePlayer] && chip連打 != null && !chip連打.bHit
+                        && nTime >= chip連打.n発声時刻ms && nTime <= chip連打.nノーツ終了時刻ms
+                        && (chipNoHit == null || e判定 == E判定.Miss))
+                    {
+                        // 連打の後半で叩き始めると、最寄りの音符として連打の次の音符が選ばれて空振りになっていた。連打を叩いたことにする。
+                        chipNoHit = chip連打;
+                        e判定 = E判定.Perfect;
+                    }
+                    if (this.b連打中[nUsePlayer]
+                        || (chip連打 != null && chipNoHit == chip連打 && !chip連打.bHit && nTime >= chip連打.n発声時刻ms))
+                    {
+                        switch ((Eパッド)nPad)
+                        {
+                            case Eパッド.LBlue: nPad = (int)Eパッド.LRed; break;
+                            case Eパッド.RBlue: nPad = (int)Eパッド.RRed; break;
+                            case Eパッド.LBlue2P: nPad = (int)Eパッド.LRed2P; break;
+                            case Eパッド.RBlue2P: nPad = (int)Eパッド.RRed2P; break;
+                        }
+                    }
 
                     bool b太鼓音再生フラグ = true;
                     if (chipNoHit != null)

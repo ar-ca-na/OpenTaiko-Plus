@@ -62,6 +62,12 @@ namespace TJAPlayer3
 		{
             ConditionallyInitializePrvFont();
 
+			// 開くたびに作り直すメニュー（ポーズ）があるので、前の文字の絵を先に捨てる。
+			TJAPlayer3.t安全にDisposeする( ref stqMenuTitle.txName );
+			if ( lciMenuItems != null )
+				for ( int i = 0; i < lciMenuItems.Length; i++ )
+					TJAPlayer3.t安全にDisposeする( ref lciMenuItems[ i ].txName );
+
 			b選択した = false;
 			stqMenuTitle = new stQuickMenuItem();
 			stqMenuTitle.cItem = new CItemBase();

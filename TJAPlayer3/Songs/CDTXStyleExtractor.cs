@@ -198,8 +198,39 @@ namespace TJAPlayer3
                 },
             };
 
+        /// <summary>
+        /// 1 コースぶんの文字列に入っている譜面（#START ～ #END）を、出てくる順に並べる。
+        /// 番号は tセッション譜面がある の n選んだ番号 と同じ。
+        /// </summary>
+        /// <returns>1 つにつき { STYLE: の値, #START の後ろ, 譜面そのもの }</returns>
+        public static List<string[]> t譜面を並べる(string strTJA)
+        {
+            var sections = GetSections(strTJA);
+            SubdivideSectionsIntoSubSections(sections);
+            var l = new List<string[]>();
+            foreach (var section in sections)
+            {
+                var style = Regex.Match(section.OriginalRawValue, StylePrefixRegexPattern + @"([^\n]*)", RegexOptions.IgnoreCase);
+                foreach (var sub in section.SubSections)
+                {
+                    if (sub.SubSectionKind == SubSectionKind.NonSheet) continue;
+                    var start = Regex.Match(sub.OriginalRawValue, @"^#START([^\n]*)", RegexOptions.IgnoreCase);
+                    l.Add(new[] { style.Groups[1].Value.Replace(" ", ""), start.Groups[1].Value.Replace(" ", ""), sub.OriginalRawValue });
+                }
+            }
+            return l;
+        }
+
         public static string tセッション譜面がある(string strTJA, int seqNo, string strファイル名の絶対パス)
         {
+            return tセッション譜面がある(strTJA, seqNo, strファイル名の絶対パス, out _);
+        }
+
+        /// <param name="n選んだ番号">選んだ譜面が、そのコースの何番目（0 から）の #START か。選べなかったら -1。</param>
+        public static string tセッション譜面がある(string strTJA, int seqNo, string strファイル名の絶対パス, out int n選んだ番号)
+        {
+            n選んだ番号 = -1;
+
             void TraceError(string subMessage)
             {
                 Trace.TraceError(FormatTraceMessage(subMessage));
@@ -248,6 +279,12 @@ namespace TJAPlayer3
                 TraceError("is returning its input value early due to an inability to determine the best rank. This can occur if a course contains no #START.");
                 return strTJA;
             }
+
+            n選んだ番号 = sections
+                .SelectMany(o => o.SubSections)
+                .Where(o => o.SubSectionKind != SubSectionKind.NonSheet)
+                .ToList()
+                .FindIndex(o => o.Rank == bestRank);
 
             // 5. Remove sheets other than the best-ranked
             RemoveSheetsOtherThanTheBestRanked(sections, bestRank);

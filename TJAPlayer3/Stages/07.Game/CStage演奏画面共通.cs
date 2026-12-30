@@ -3971,7 +3971,7 @@ namespace TJAPlayer3
                     // 止めていたなら止めたまま戻す。
                     if ( 止まっていた ) 特訓.t演奏を停止する();
                     if ( 途中で止めていた ) 特訓.t止めた時刻へ戻す( 止めた時刻ms );
-                    else this.bPAUSE = false;
+                    else if ( !止まっていた ) this.bPAUSE = false;
                 }
                 Trace.TraceInformation( "譜面を読み直しました。({0} 小節目のまま)", 小節 );
                 t知らせる( "RELOADED (bar " + 小節 + ")" );

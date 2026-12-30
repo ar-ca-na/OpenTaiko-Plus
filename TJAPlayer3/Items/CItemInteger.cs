@@ -13,6 +13,8 @@ namespace TJAPlayer3
 
 		public int n現在の値;
 		public bool b値がフォーカスされている;
+		/// <summary>1 回の操作で動く量。1 より大きいときは刻みの倍数に合わせて動く。</summary>
+		public int n刻み = 1;
 
 
 		// コンストラクタ
@@ -63,14 +65,17 @@ namespace TJAPlayer3
 		}
 		public override void t項目値を次へ移動()
 		{
-			if( ++this.n現在の値 > this.n最大値 )
+			this.n現在の値 += this.n刻み - t余り( this.n現在の値, this.n刻み );
+			if( this.n現在の値 > this.n最大値 )
 			{
 				this.n現在の値 = this.n最大値;
 			}
 		}
 		public override void t項目値を前へ移動()
 		{
-			if( --this.n現在の値 < this.n最小値 )
+			int n余り = t余り( this.n現在の値, this.n刻み );
+			this.n現在の値 -= n余り == 0 ? this.n刻み : n余り;
+			if( this.n現在の値 < this.n最小値 )
 			{
 				this.n現在の値 = this.n最小値;
 			}
@@ -117,6 +122,12 @@ namespace TJAPlayer3
 
 		#region [ private ]
 		//-----------------
+		private static int t余り( int n値, int n刻み )
+		{
+			int r = n値 % n刻み;
+			return r < 0 ? r + n刻み : r;
+		}
+
 		private int n最小値;
 		private int n最大値;
 		//-----------------
